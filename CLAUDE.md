@@ -24,15 +24,22 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 |---|---|
 | `vida/` | menu "Vida da Ilania": cada gatinha abre um site, com o nome em cima da cabeça. Abre sem senha porque não tem dado nenhum: nunca mostre dado dela ali |
 | `estudos/` | cronograma do concurso (veio de uma planilha Excel que ela deixou de usar). Resumo, Matérias (1ª, 2ª e 3ª fase), Ciclo e Simulados |
-| `flashcards/` | cartões com repetição, no estilo do Anki. Baralhos (tema e subtema), Criar, Cartões e Progresso |
+| `flashcards/` | cartões com repetição, no estilo do Anki. Baralhos (lista em árvore, quantos níveis quiser), Criar, Cartões e Análises |
 | `financas/` | por enquanto só "em manutenção" |
 | `arte/gatinhas.py` | desenha as gatinhas do menu (não é publicado como página) |
 
 - **Visual do menu, escolhido por ela entre três esboços**: gatinhas de pelúcia (sem contorno, cabeça grande encaixada no corpo) trabalhando na mesma mesa, com fundo branco de bolinhas. Cada uma tem um nome curto em cima ("Planner", "Estudos", "Flashcards", "Finanças"). O movimento está em `vida/gatas.css`; para mudar um desenho ou criar outra gatinha, edite `arte/gatinhas.py` e rode na raiz `python3 arte/gatinhas.py`. Não edite os SVG à mão. Mudança grande de desenho: mostre esboços antes e deixe ela escolher.
 - **Gatinha no topo** (aprovado por ela: só as gatinhas, sem mudar fundo nem cores): a secretária no cartão da data do Planner a estudante no aviso da matéria da vez e a siamesa nos Flashcards. `gata.js` coloca e faz reagir, `gata.css` posiciona, `gata-desenho.js` é gerado por `arte/gatinhas.py`.
-- **Flashcards segue exatamente as regras de fábrica do Anki** (pedido da dona; conta clássica, sem FSRS). Tudo está em `flashcards/regras.js` (funções puras, texto nosso: o código do Anki é AGPL, não copiar). Mexeu ali, rode `pip install anki` e `python3 teste/regras_anki.py`: ele compara botão por botão com o motor oficial e precisa dar **0 diferentes**. Quatro botões, dia vira às 4h, 20 novas e 200 revisões por dia, limite do tema por cima dos subtemas, dias mais vazios preferidos.
+- **Flashcards segue exatamente as regras de fábrica do Anki** (pedido da dona; conta clássica, sem FSRS). Tudo está em `flashcards/regras.js` (funções puras, texto nosso: o código do Anki é AGPL, não copiar). Mexeu ali, rode `pip install anki` e `python3 teste/regras_anki.py`: ele compara botão por botão com o motor oficial e precisa dar **0 diferentes**. Quatro botões, dia vira às 4h, limite do baralho de cima vale para a soma dos de dentro, dias mais vazios preferidos. O teste compara também os números da lista.
+  - **Ela usa ajustes próprios, trazidos do Anki dela** (aba `fla_ajustes`, um registro em JSON; botão Ajustes): um passo de 10 min, intervalo máximo de 60 dias, 999 por dia. Sem registro, valem os de fábrica (`REGRAS.FABRICA`).
+  - A coleção do Anki dela foi copiada em 27/12/2026 do arquivo .colpkg (ids `ank-...`, respostas `rl-...`). Não há sincronização: o AnkiWeb não tem porta oficial, e a senha dela não pode ficar em servidor.
+  - Texto com formatação: `html = true` na carta, sempre limpo por `texto.js` antes de ir para a tela. Imagens em `fla_imagens` (até 49 mil letras por célula), baixadas uma vez e guardadas no aparelho.
+  - Cópia local no IndexedDB (`flashcards`), não no localStorage: são milhares de cartas. `FLA_MARCA` muda a cada gravação e evita baixar tudo de novo.
+  - `riscos.js`: a caneta risca direto; dedo e mouse só com o botão Riscar. Some ao responder, a não ser que ela guarde (`fla_riscos`).
+  - `analises.js`: painel. O histórico vem somado por `fla_analise`, uma vez por dia. A conta de uma resposta existe nos dois lados: mude junto.
+  - Nomes de classe: `gatas.css` é carregado junto e já usa nomes curtos (`cab`, `cor`...). Não repetir.
   - Dados na planilha `DB_FLASHCARDS` (abas `fla_...`, em `ABAS_FLASHCARDS`). O site calcula e manda resposta + novo estado (`fla_responder`); desfazer marca `desfeita`, nunca apaga. `fla_respostas` cresce sempre: ler só as últimas linhas (`ler_(nome, ultimas)`).
-  - Visual da opção 2 dos esboços (pilhas coloridas). As cartas dela não entram neste repositório.
+  - Visual: cartão da opção 2 dos esboços; a lista de baralhos é igual à do AnkiWeb (pedido dela). As cartas dela não entram neste repositório.
 - `comum.css` é a base visual dos quatro; o Planner usa `estilo.css`. Mesma entrada, cadeado, olho e fila de gravação do Planner (`api.js`, `fila.js`).
 - **Um banco de dados por assunto** (pedido da dona). Estudos fica na planilha `DB_ESTUDOS` (abas `est_...`, em `ABAS_ESTUDOS`), nunca na `DB_PLANNER`. `banco_(nome)` escolhe a planilha. Site novo com dados = planilha `DB_...` nova na pasta Site Pessoal.
 - Um problema na `DB_ESTUDOS` não pode parar o Planner: `garantirAbas_` cuida de cada banco separado.

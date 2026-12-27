@@ -9,6 +9,9 @@ Pedido em 27/12/2026. A matéria Inglês existe no site de Estudos com um assunt
 - **Perguntar antes:** de onde vem a lista (link, foto ou print das aulas), se separa por módulo e se cada aula conta como assunto do edital.
 - Mostrar a lista para ela antes de gravar. Os dados vão para a `DB_ESTUDOS`, nunca para cá.
 
+### 4. Flashcards: botão "Levar para o Anki"
+Ideia de 27/12/2026. Gerar um arquivo que ela abre no Anki, com cartas e andamento. Sincronizar ao vivo não: o Anki não tem porta oficial para isso.
+
 ## Feito
 - **1. Lista nos cards: "próximo" no tablet pula de campo** (27/12/2026). `enterkeyhint="enter"`, botão + ao lado do campo (itens e links) e, se o teclado pular mesmo assim, o texto é adicionado e o cursor volta. Testado em tablet simulado; falta ela confirmar no tablet dela.
-- **3. Página de flashcards no estilo do Anki** (27/12/2026). Regras de fábrica iguais às do Anki 26.11, temas e subtemas, siamesa no menu, baralhos de teste. Ainda não tem: imagem e som nos cartões, trazer o progresso de um Anki já existente, FSRS.
+- **3. Página de flashcards no estilo do Anki** (27/12/2026). Regras iguais às do Anki 26.11, com os ajustes dela; lista em árvore; coleção inteira copiada (cartas, andamento, histórico, imagens); análises; caneta. Ainda não tem: som, colar imagem nova, FSRS.

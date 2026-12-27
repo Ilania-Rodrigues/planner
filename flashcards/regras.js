@@ -2,7 +2,9 @@
    Funções puras, sem tela nem planilha. teste/regras_anki.py compara com o motor oficial do Anki, resposta por resposta. */
 "use strict";
 (raiz => {
-  const DIA = 86400, PASSOS = [60, 600], REPASSOS = [600], INICIO = 2.5, PISO = 1.3, VEZ_DIFICIL = 1.2, VEZ_FACIL = 1.3, FORMA_BOM = 1, FORMA_FACIL = 4, MAXIMO = 36500, TEIMOSA = 8, ADIANTA = 1200, VIRADA = 4, FUSO_H = -3;
+  const DIA = 86400, INICIO = 2.5, PISO = 1.3, VEZ_DIFICIL = 1.2, VEZ_FACIL = 1.3, FORMA_BOM = 1, FORMA_FACIL = 4, TEIMOSA = 8, ADIANTA = 1200, VIRADA = 4, FUSO_H = -3;
+  /** O que dá para ajustar, com os valores de fábrica do Anki (passos em minutos, máximo em dias). */
+  const FABRICA = { passos: [1, 10], repassos: [10], maximo: 36500, novas: 20, revisoes: 200 };
   const f = Math.fround, arred = v => Math.floor(v + 0.5), prende = (v, a, b) => Math.min(Math.max(v, a), b), mil = v => Math.round(v * 1000) / 1000;
 
   // ---------------------------------------------------------------- o dia vira às 4h da manhã (horário de Brasília)
@@ -28,9 +30,9 @@
   const indice = (P, faltam) => Math.min(Math.max(P.length - faltam, 0), P.length - 1);
   const dificilSeg = (P, k) => k > 0 ? P[k] : arredDias(P.length > 1 ? Math.floor((P[0] + P[1]) / 2) : Math.min(Math.floor(P[0] * 3 / 2), P[0] + DIA));
   const teima = l => l >= TEIMOSA && (l - TEIMOSA) % Math.ceil(TEIMOSA / 2) === 0;
-  /** x: { agora (ms), sorteio (0 a 1, ou null para valores exatos), carga(dia) }. Devolve { errei, dificil, bom, facil }, cada um { seg } ou { dias } e o novo "estado". */
+  /** x: { ajustes (ou de fábrica), agora (ms), sorteio (0 a 1, ou null para valores exatos), carga(dia) }. Devolve { errei, dificil, bom, facil }, cada um { seg } ou { dias } e o novo "estado". */
   function botoes(c, x) {
-    const hoje = diaDe(x.agora), E = c.fase, R = {}, base = { vistas: c.vistas + 1, ultima: new Date(x.agora).toISOString() };
+    const aj = { ...FABRICA, ...x.ajustes }, PASSOS = aj.passos.map(m => Math.round(m * 60)), REPASSOS = aj.repassos.map(m => Math.round(m * 60)), MAXIMO = aj.maximo, hoje = diaDe(x.agora), E = c.fase, R = {}, base = { vistas: c.vistas + 1, ultima: new Date(x.agora).toISOString() };
     const minutos = (fase, seg, faltam, o) => { const ate = Math.floor((viradaDe(hoje) - x.agora) / 1000); let vence; if (seg >= ate) vence = soma(hoje, Math.floor((seg - ate) / DIA) + 1); else { const mais = x.sorteio == null ? 0 : Math.floor(x.sorteio * Math.floor(Math.min(seg * 0.25, 300))); vence = new Date(x.agora + (seg + mais) * 1000).toISOString(); } return { seg, estado: { ...c, ...o, ...base, fase, passos: faltam, vence } }; };
     const dias = (d, o) => ({ dias: d, estado: { ...c, ...o, ...base, fase: "revisar", passos: 0, dias: d, vence: soma(hoje, d) } });
     if (E === "nova" || E === "aprender") {
@@ -63,7 +65,14 @@
     nos.forEach(n => L.filter(c => c.id_baralho === n.id && c.fase === "nova").sort((a, b) => a.ordem - b.ordem || (a.id < b.id ? -1 : 1)).every(c => { if (!pode(n.id, "nov")) return false; sobe(n.id).forEach(y => y.nov--); novas.push(c); return true; }));
     return { minutos: L.filter(c => minutosHoje(c)), principal: mistura(mistura(revisar, passo), novas), n: { novas: novas.length, revisar: revisar.length, passo: passo.length } };
   }
+  /** Os números da lista de baralhos: { id: { n, a, r } }. Cada baralho soma os de dentro e respeita só o próprio limite, como na lista do Anki. */
+  function contagens(cartas, agora, nos) {
+    const hoje = diaDe(agora), lim = agora + ADIANTA * 1000, Q = {}, F = {}, S = {}; nos.forEach(n => { Q[n.id] = { n: 0, a: 0, p: 0, r: 0 }; (F[n.pai || ""] ??= []).push(n); });
+    cartas.forEach(c => { const q = Q[c.id_baralho]; if (!q || !livre(c, hoje)) return; if (c.fase === "nova") q.n++; else if (minutosHoje(c)) { if (Date.parse(c.vence) <= lim) q.a++; } else if (c.vence <= hoje) c.fase === "revisar" ? q.r++ : q.p++; });
+    const soma1 = n => { const q = { ...Q[n.id] }; (F[n.id] || []).forEach(f => { const x = soma1(f); q.n += x.n; q.a += x.a; q.p += x.p; q.r += x.r; }); let rev = Math.max(0, n.revisoes - n.feitas.revisoes - n.feitas.novas); const nov = Math.max(0, Math.min(n.novas - n.feitas.novas, rev)); q.p = Math.min(q.p, rev); q.r = Math.min(q.r, rev -= q.p); q.n = Math.min(q.n, nov, rev - q.r); S[n.id] = { n: q.n, a: q.a + q.p, r: q.r, t: q.n + q.a + q.p + q.r }; return q; };
+    (F[""] || []).forEach(soma1); return S;
+  }
   const rotulo = r => { if (r.seg != null) { const m = r.seg / 60; return m < 60 ? `${Math.ceil(m)} min` : m < 1440 ? `${arred(m / 60)} h` : rotulo({ dias: arred(m / 1440) }); } const d = r.dias, um = v => (Math.round(v * 10) / 10).toLocaleString("pt-BR"); if (d < 30) return d === 1 ? "1 dia" : `${d} dias`; if (d < 365) { const v = um(d / 30); return v === "1" ? "1 mês" : v + " meses"; } const v = um(d / 365); return v === "1" ? "1 ano" : v + " anos"; };
-  const API = { nova, botoes, rotulo, filaDoDia, mistura, limites, escolhe, semente, diaDe, soma, entre, viradaDe, minutosHoje, livre, ADIANTA, NOVAS: 20, REVISOES: 200 };
+  const API = { nova, botoes, rotulo, filaDoDia, contagens, mistura, limites, escolhe, semente, diaDe, soma, entre, viradaDe, minutosHoje, livre, ADIANTA, FABRICA };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else raiz.REGRAS = API;
 })(typeof window !== "undefined" ? window : globalThis);

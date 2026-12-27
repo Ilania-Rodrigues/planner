@@ -1,0 +1,33 @@
+/* Texto com formatação (negrito, cores, listas, imagens), sempre limpo antes de ir para a tela. As cores viram os tons do site, que funcionam no claro e no escuro. */
+"use strict";
+window.TEXTO = (() => {
+  const OK = new Set("B STRONG I EM U S SUB SUP BR DIV P UL OL LI SPAN BLOCKQUOTE CODE H1 H2 H3 H4 H5 H6 IMG".split(" ")), FORA = new Set("SCRIPT STYLE IFRAME OBJECT EMBED SVG MATH TEMPLATE LINK META TITLE NOSCRIPT".split(" ")), CLS = /^(tx|mk)-(vermelho|laranja|amarelo|verde|azul|roxo|rosa)$/, NOME = /^[\w .()-]{1,160}$/, memo = new Map(), memoT = new Map();
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  let tela; function rgb(c) { const m = String(c).match(/rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[, /]+([\d.]+))?/); if (m) return [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]]; if (!c || /transparent|inherit|initial|current/.test(c)) return null; tela ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true }); tela.clearRect(0, 0, 1, 1); tela.fillStyle = "rgba(0,0,0,0)"; tela.fillStyle = c; tela.fillRect(0, 0, 1, 1); const d = tela.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }
+  /** Cor qualquer → nome do tom mais próximo. Preto, branco e cinza não contam. */
+  function tom(c) { const v = rgb(c); if (!v || v[3] < .1) return ""; const [r, g, b] = v, a = Math.max(r, g, b), z = Math.min(r, g, b), d = a - z; if (d < 28) return ""; let h = a === r ? (g - b) / d % 6 : a === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; return h < 16 || h >= 345 ? "vermelho" : h < 43 ? "laranja" : h < 70 ? "amarelo" : h < 170 ? "verde" : h < 252 ? "azul" : h < 290 ? "roxo" : "rosa"; }
+  function limpa(html) {
+    if (memo.has(html)) return memo.get(html); const doc = new DOMParser().parseFromString(String(html), "text/html");
+    const anda = n => { let s = ""; n.childNodes.forEach(k => {
+      if (k.nodeType === 3) { s += esc(k.data); return; } if (k.nodeType !== 1 || FORA.has(k.tagName.toUpperCase())) return; const t = k.tagName.toUpperCase();
+      if (t === "IMG") { let q = k.getAttribute("data-img") || k.getAttribute("src") || ""; try { q = decodeURIComponent(q); } catch (e) { /* fica como veio */ } if (NOME.test(q)) s += `<img data-img="${esc(q)}" alt="imagem do cartão">`; return; } if (t === "BR") { s += "<br>"; return; }
+      const C = new Set([...k.classList].filter(x => CLS.test(x))), st = k.style, tx = tom(st.color || k.getAttribute("color") || ""), mk = tom(st.backgroundColor || ""); if (tx) C.add("tx-" + tx); if (mk) C.add("mk-" + mk); if (k.classList.contains("cloze")) C.add("tx-azul");
+      const al = /^(center|left|right|justify)$/.test(st.textAlign) && getComputed(t) ? st.textAlign : "", neg = parseInt(st.fontWeight) >= 600 || st.fontWeight === "bold", ita = st.fontStyle === "italic", sub = /underline/.test(st.textDecoration + st.textDecorationLine); let d = anda(k); if (neg) d = `<b>${d}</b>`; if (ita) d = `<i>${d}</i>`; if (sub) d = `<u>${d}</u>`;
+      const tag = OK.has(t) ? t.toLowerCase() : t === "FONT" || t === "MARK" || t === "A" ? "span" : ""; if (t === "MARK" && !mk) C.add("mk-amarelo"); if (!tag) { s += d; return; } const a = (C.size ? ` class="${[...C].join(" ")}"` : "") + (al ? ` style="text-align:${al}"` : ""); s += tag === "span" && !a ? d : `<${tag}${a}>${d}</${tag}>`;
+    }); return s; }, getComputed = t => /^(DIV|P|LI|UL|OL|H\d|BLOCKQUOTE)$/.test(t); const r = anda(doc.body); if (memo.size > 600) memo.clear(); memo.set(html, r); return r;
+  }
+  const decod = s => { if (!/&[#a-z]/i.test(s)) return s; const t = document.createElement("textarea"); t.innerHTML = s; return t.value; };
+  /** Só as palavras: para procurar, listar e contar tamanho. */
+  const puro = (s, html) => { if (!html) return s || ""; let r = memoT.get(s); if (r == null) { r = decod(String(s).replace(/<br\s*\/?>|<\/(div|p|li|h\d)>/gi, "\n").replace(/<img[^>]*>/gi, " [imagem] ").replace(/<[^>]+>/g, "")).replace(/\u00a0/g, " ").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim(); if (memoT.size > 12000) memoT.clear(); memoT.set(s, r); } return r; };
+  const mostra = (s, html) => html ? limpa(s) : esc(s);
+
+  // ---------------------------------------------------------------- campo de escrever com formatação
+  const BT = [["bold", "Negrito", "<b>N</b>"], ["italic", "Itálico", "<i>I</i>"], ["underline", "Sublinhado", "<u>S</u>"], ["marca", "Marca-texto", '<span class="mk-amarelo">a</span>'], ["azul", "Letra azul", '<span class="tx-azul">A</span>'], ["vermelho", "Letra vermelha", '<span class="tx-vermelho">A</span>'], ["insertUnorderedList", "Lista", "•"], ["tira", "Tirar a formatação", "×"]];
+  const campo = (n, rot, v = "", html = false) => `<div class="cp rc"><span id="r-${n}">${rot}</span><div class="rb">${BT.map(([k, t, i]) => `<button type="button" data-rb="${k}" title="${t}" aria-label="${t}">${i}</button>`).join("")}</div><div class="re" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="r-${n}" data-rico="${n}">${html ? limpa(v) : esc(v).replace(/\n/g, "<br>")}</div></div>`;
+  /** Lê o campo: sem formatação volta a ser texto simples. */
+  function leCampo(raiz, n) { const e = raiz.querySelector(`[data-rico="${n}"]`), h = limpa(e.innerHTML).replace(/(<br>|<div><br><\/div>|\s)+$/, ""), t = puro(h, true); return /<(?!\/?(div|br|p)>)[a-z]/i.test(h) ? { v: h, html: true } : { v: t, html: false }; }
+  document.addEventListener("mousedown", e => { if (e.target.closest?.("[data-rb]")) e.preventDefault(); });
+  document.addEventListener("click", e => { const b = e.target.closest?.("[data-rb]"); if (!b) return; const c = b.closest(".rc").querySelector(".re"), k = b.dataset.rb; if (!c.contains(getSelection().anchorNode)) c.focus(); const x = (a, v) => document.execCommand(a, false, v); x("styleWithCSS", true); if (k === "marca") x("hiliteColor", "#ffe066"); else if (k === "azul") x("foreColor", "#0000ff"); else if (k === "vermelho") x("foreColor", "#ff0000"); else if (k === "tira") { x("removeFormat"); getSelection().rangeCount && !getSelection().isCollapsed || (c.innerHTML = esc(puro(c.innerHTML, true)).replace(/\n/g, "<br>")); } else x(k); });
+  document.addEventListener("paste", e => { const c = e.target.closest?.(".re"); if (!c) return; e.preventDefault(); const h = e.clipboardData.getData("text/html"), t = e.clipboardData.getData("text/plain"); document.execCommand("insertHTML", false, h ? limpa(h).replace(/<img[^>]*>/g, "") : esc(t).replace(/\r?\n/g, "<br>")); });
+  return { limpa, puro, mostra, campo, leCampo, tom };
+})();

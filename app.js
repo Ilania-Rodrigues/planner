@@ -452,7 +452,7 @@
   }
   function sair() {
     const n = FILA.n(); abrirModal(`<div class="mhd"><h3>Sair deste aparelho?</h3><button type="button" class="xbtn" data-fecha aria-label="Fechar">×</button></div><p class="mut">${n ? `Ainda ${n === 1 ? "há 1 alteração que não foi salva" : `há ${n} alterações que não foram salvas`} na planilha. Se sair agora, ${n === 1 ? "ela se perde" : "elas se perdem"}.` : "Suas tarefas continuam salvas na planilha. Para voltar, é só digitar a senha."}</p><div class="row acoes macoes"><div></div><div><button type="button" class="btn ghost" data-fecha>Ficar</button> <button type="button" class="btn" data-sim>Sair</button></div></div>`);
-    $("#modalBody").onclick = e => { if (e.target.closest("[data-fecha]")) return fecharModal(); if (e.target.closest("[data-sim]")) { fecharModal(); FILA.limpar(); API.guardarChave(""); try { localStorage.removeItem("planner_cache"); localStorage.removeItem("estudos_cache"); localStorage.removeItem("flashcards_cache"); } catch (er) { /* ok */ } entrada(); } };
+    $("#modalBody").onclick = e => { if (e.target.closest("[data-fecha]")) return fecharModal(); if (e.target.closest("[data-sim]")) { fecharModal(); FILA.limpar(); API.guardarChave(""); try { indexedDB.deleteDatabase("flashcards"); localStorage.removeItem("planner_cache"); localStorage.removeItem("estudos_cache"); localStorage.removeItem("flashcards_cache"); } catch (er) { /* ok */ } entrada(); } };
   }
   async function carregar() {
     document.body.classList.remove("entrada"); window.__APRES = S.apres; if (!S.apres) S.esp = ler("planner_espaco", "pessoal") === "trabalho" ? "trabalho" : "pessoal"; chaveEspaco(); if (S.apres) { abrirDados(exemplo()); return pintar(); }
