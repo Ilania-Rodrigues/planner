@@ -17,6 +17,20 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 | `sw.js` | cópia do site para abrir rápido e sem internet |
 | `teste/` | planilha simulada (`servidor.js`) e teste completo (`testar.py`) |
 
+## Os sites irmãos
+| Pasta | O que é |
+|---|---|
+| `vida/` | menu "Vida da Ilania": cada gatinha abre um site, com o nome em cima da cabeça. Abre sem senha porque não tem dado nenhum: nunca mostre dado dela ali |
+| `estudos/` | cronograma do concurso (veio de uma planilha Excel que ela deixou de usar). Resumo, Matérias (1ª, 2ª e 3ª fase), Ciclo e Simulados |
+| `viagens/` | por enquanto só "em manutenção" |
+
+- `comum.css` é a base visual dos três; o Planner usa `estilo.css`. Mesma entrada, cadeado, olho e fila de gravação do Planner (`api.js`, `fila.js`).
+- **Um banco de dados por assunto** (pedido da dona). Estudos fica na planilha `DB_ESTUDOS` (abas `est_...`, em `ABAS_ESTUDOS`), nunca na `DB_PLANNER`. `banco_(nome)` escolhe a planilha. Site novo com dados = planilha `DB_...` nova na pasta Site Pessoal.
+- Um problema na `DB_ESTUDOS` não pode parar o Planner: `garantirAbas_` cuida de cada banco separado.
+- **O ciclo existe uma vez só**: é o afazer do Planner (lado Pessoal) com `repete = "ciclo"` e "estudos" no título. O site de Estudos lê e anda essa mesma fila; ao concluir, marca a semana em `est_semanas`. Os nomes das matérias precisam ser iguais nos dois.
+- Marcas são `ok`, `na` (não precisa) ou vazio. `t`/`a` = total e acertos, `rt`/`ra` = reforço, número = fase. O 15 (30 e 40 nas outras fases) é só meta: se ela escreve os acertos sem o total, entra a meta, e ela pode trocar. Revisão cumulativa não conta no edital. Redação: mínimo 70, nota de 0 a 100.
+- **Os dados de estudo dela nunca entram neste repositório** (é público). `teste/estudos.py` usa dados inventados.
+
 ## Regras que não podem quebrar
 1. **A senha nunca entra no código, no chat ou em documento.** Ela é escolhida pela dona na planilha (menu Planner > Escolher minha senha) e só o embaralhado fica guardado. Entrar (`entrar_`) troca a senha por uma chave interna; 10 erros fecham a entrada por 15 minutos. Este repositório é público. Ela vive nas Propriedades do script e no aparelho da dona. Quem digita é ela.
 2. Marcar manda a **mudança** (+1, item tal feito), nunca o total, e toda gravação passa por `fila.js`. É isso que evita perder toque sem internet ou com dois aparelhos.
@@ -41,7 +55,7 @@ Cadeado (`travar`): classe `travada` no `<html>`, aplicada em `tema.js` antes de
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py` e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py` e `python3 teste/estudos.py`, e enviar para a `main`.
 - **Codigo.gs**: editar aqui, testar e enviar para a `main`; o Actions publica na mesma implantação. **Não editar no editor do Apps Script.**
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
 
