@@ -28,6 +28,9 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 
 Trocar de lado pede a senha toda vez (`pedirTroca`), conferida na planilha. É uma cortina de tela: os dois lados usam a mesma planilha e a mesma cópia no aparelho.
 
+## Ciclo (fila que anda sozinha)
+Afazer com `repete = "ciclo"`: `checklist` é a fila, a vez é do primeiro item não feito (`daVez`), concluir passa para o próximo (`andar`), "pular" manda para o fim e, ao fechar a fila, zera e soma uma volta em `meta`. Não precisou de coluna nova.
+
 ## Privacidade
 Cadeado (`travar`): classe `travada` no `<html>`, aplicada em `tema.js` antes de pintar, esconde tudo e pede a senha; continua bloqueado ao recarregar e em outras abas. Olho (`nevoa`): desfoca os detalhes; aparecem com o mouse em cima ou, no celular, no primeiro toque. "Ver tarefas de exemplo" fica no menu lateral.
 
