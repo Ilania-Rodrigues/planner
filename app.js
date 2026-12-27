@@ -241,6 +241,7 @@
       ${t || b.deOcc || tipo === "habito" ? "" : `<div class="ag-tipo" role="group" aria-label="O que criar">${[["afazer", "Uma vez"], ["diaria", "Repete"], ["ciclo", "Ciclo"]].map(([k, r]) => `<button type="button" class="chip ${k === (ciclo ? "ciclo" : tipo) ? "on" : ""}" data-vira="${k}">${r}</button>`).join("")}</div>`}
       ${t && !ciclo && tipo !== "habito" && (tipo === "afazer" || (rotVence(t, occ || S.hoje) && (occ || S.hoje) <= S.hoje)) ? `<div class="pe-occ"><button type="button" class="btn ghost small" data-conclui>${(tipo === "afazer" ? t.concluida_em : feitaEm(t, occ || S.hoje)) ? "Desmarcar" : "Marcar como feito"}${occ && occ !== S.hoje && tipo === "diaria" ? " em " + ddmm(occ) : ""}</button></div>` : ""}
       ${t && tipo === "diaria" && occ && rotVence(t, occ) ? `<div class="pe-occ"><span>${occ === S.hoje ? "Só hoje" : "Só em " + ddmm(occ)}:</span><button type="button" class="btn ghost small" data-occ="pula">Pular</button><button type="button" class="btn ghost small" data-occ="muda">Mudar</button></div>` : ""}
+      ${t && !ciclo ? `<div class="pe-fica"><span class="mut">Fica em</span><div class="ag-tipo" role="group" aria-label="Fica em">${Object.entries(TIPOS).map(([k, x]) => `<button type="button" class="chip ${k === tipo ? "on" : ""}" data-leva="${k}" aria-pressed="${k === tipo}">${x.n}</button>`).join("")}</div></div>` : ""}
       <div id="pForm">${campo("Título", `<input type="text" id="pTit" maxlength="200" value="${esc(b.titulo || "")}" placeholder="${T.ph}">`)}
       <div class="row campo"><label class="mut">Tema</label><div id="pEt"></div></div>
       ${campo("Notas", `<textarea id="pNotas" rows="3" maxlength="4000" placeholder="${tipo === "habito" ? "Ex.: 1 - 6h00, 300 ml" : "A frase do que é para fazer, links, endereço…"}">${esc(b.notas || "")}</textarea>`)}
@@ -289,6 +290,11 @@
       if (x = q("[data-soma]")) return somar(x.dataset.soma);
       if (x = q("[data-pz]")) { $("#pPrazo").value = x.dataset.pz; if (!x.dataset.pz) $("#pHora").value = $("#pHoraF").value = ""; $("#pPrazoF").value = ""; pCh(); return; }
       if (x = q("[data-vira]")) { const k0 = x.dataset.vira, k = k0 === "ciclo" ? "afazer" : k0; if (k0 === (ciclo ? "ciclo" : tipo)) return; if (!addLink()) return; const d = tipo === "afazer" ? $("#pPrazo").value || S.hoje : $("#pIni").value || S.hoje; addItem(); return editar(null, { tipo: k, ...(k0 === "ciclo" ? { repete: "ciclo" } : {}), etqMao: mexeuEt, prazo_fim: tipo === "afazer" ? $("#pPrazoF").value : b.prazo_fim, ate: tipo === "diaria" ? $("#pAte").value : b.ate, titulo: $("#pTit").value, notas: $("#pNotas").value, etiquetas: [...et].join(";"), checklist: JSON.stringify(itens), links: JSON.stringify(links), local: $("#pLoc").value, hora: $("#pHora").value, hora_fim: $("#pHoraF").value, ...(k === "afazer" ? { prazo: k0 === "ciclo" || (ciclo && !$("#pPrazo").value) ? "" : d } : { inicio: d, dias: ROT_DIAS[rotDow(d)] }) }); }
+      if (x = q("[data-leva]")) {
+        if (x.dataset.leva === tipo) return; addItem(); if (!addLink()) return; const g = s => $(s)?.value.trim() || "", ex = { titulo: g("#pTit") || t.titulo, notas: g("#pNotas"), etiquetas: [...et].join(";") };
+        if (tipo !== "habito") Object.assign(ex, { checklist: JSON.stringify(itens.filter(i => i.t.trim()).map(i => ({ id: i.id, t: i.t.trim(), f: !!i.f }))), links: JSON.stringify(links.map(l => ({ t: (l.t || "").trim() || l.u, u: l.u }))), local: g("#pLoc"), hora: g("#pHora"), hora_fim: g("#pHora") && g("#pHoraF") });
+        fecharModal(); return levar(id, x.dataset.leva, ex);
+      }
       if (q("[data-conclui]")) { if (tipo === "diaria") marcar(t, occ || S.hoje, { feita: !feitaEm(t, occ || S.hoje) }); else atualizar("tarefas", id, { concluida_em: t.concluida_em ? "" : new Date().toISOString() }); fecharModal(); return pintar(); }
       if (x = q("[data-occ]")) {
         const v = t.excecoes || ""; if (x.dataset.occ === "pula") { atualizar("tarefas", id, { excecoes: comExc(v, occ) }); fecharModal(); pintar(); return toast(`Pulado em ${ddmm(occ)}.`, { acao: "Desfazer", fn: () => { atualizar("tarefas", id, { excecoes: v }); pintar(); } }); }
@@ -322,6 +328,19 @@
       }
     };
     if (!t && matchMedia("(min-width:701px)").matches) $("#pTit").focus();
+  }
+  /** Leva um card para outra coluna. É o mesmo card (mesmo id): o histórico fica, e o que a coluna nova não mostra (lista, horário) continua guardado. "extra" = o que estava digitado no editor. */
+  function levar(id, para, extra = {}) {
+    const t = S.D.tarefas.find(x => x.id === id); if (!t || !TIPOS[para] || t.tipo === para) return; if (ehCiclo(t)) return toast("O ciclo fica nos Afazeres, porque anda junto com os Estudos.", "erro");
+    const c = { ...extra, tipo: para, ordem: Math.min(0, ...S.D.tarefas.map(y => Number(y.ordem) || 0)) - 1, concluida_em: "", prazo: "", prazo_fim: "" }, v = k => c[k] ?? t[k]; let dias = "";
+    if (para === "diaria") {
+      if (!(["diaria", "mensal", "anual"].includes(t.repete) || (t.repete === "semanal" && t.dias))) Object.assign(c, { repete: "semanal", cada: 1, dias: ROT_DIAS.join(";"), modo_mes: "dia" });   // nunca foi diária: todo dia
+      Object.assign(c, { inicio: S.hoje, pausada: false }); if (v("hora_fim") && v("hora_fim") <= v("hora")) c.hora_fim = "";
+    } else Object.assign(c, { ate: "", excecoes: "" });
+    if (para === "habito") Object.assign(c, { zera: t.zera || "diaria", botao_mais: t.botao_mais === true || t.botao_menos !== true, botao_menos: t.botao_menos === true });
+    const antes = { choque_ok: t.choque_ok || "" }; for (const k in c) antes[k] = t[k] ?? null; S.saindo.delete(id);
+    atualizar("tarefas", id, c); if (para === "diaria") dias = `, ${rotTexto(t)}`; S.col = para; guardar("planner_col", para); mostrar(t); pintar();
+    toast(`Foi para ${TIPOS[para].n}${dias}.`, { acao: "Desfazer", fn: () => { atualizar("tarefas", id, antes); S.col = antes.tipo; guardar("planner_col", S.col); mostrar(t); pintar(); } });
   }
   // tarefa nova sempre aparece: se o filtro ou a busca a esconderia, eles saem da frente
   const mostrar = t => { if (daColuna(t.tipo).includes(t)) return; if (!passa(t)) { S.busca = ""; $("#pBusca").value = ""; if (!passa(t)) S.etq = ""; } if (!daColuna(t.tipo).includes(t)) S.filtro[t.tipo] = t.tipo === "diaria" && !rotVence(t, S.hoje) ? "outras" : ""; };
@@ -412,11 +431,17 @@
     if (e.target.dataset?.edita && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); editar(e.target.dataset.edita); }
     if (e.key === "/" && $("#modal").hidden && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); $("#pBusca").focus(); }
   });
-  // arrastar para reordenar (computador). As diárias de hoje seguem o horário, então ali não arrasta.
+  // Arrastar: dentro da coluna muda a ordem; solto em outra coluna (ou, no celular, no nome dela embaixo) o card vai para lá.
+  // As diárias de hoje seguem o horário, então ali a ordem não muda.
   let arr = null; const podeArr = tp => !(tp === "diaria" && !S.filtro.diaria) && !["data", "feitos"].includes(S.filtro[tp]);
-  document.addEventListener("dragstart", e => { const c = e.target.closest?.(".pt"), tp = c?.closest(".pq-col")?.dataset.tipo; if (!c || !podeArr(tp)) return c && e.preventDefault(); arr = { id: c.dataset.id, tp }; c.classList.add("leva"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); });
-  document.addEventListener("dragover", e => { const c = e.target.closest?.(".pt"); if (!arr || !c || c.closest(".pq-col").dataset.tipo !== arr.tp) return; e.preventDefault(); const el = $(`.pt[data-id="${arr.id}"]`), r = c.getBoundingClientRect(); if (el && c !== el) c[e.clientY > r.top + r.height / 2 ? "after" : "before"](el); });
-  document.addEventListener("dragend", () => { if (!arr) return; const ids = $$(`.pq-col[data-tipo="${arr.tp}"] .pt`).map(c => c.dataset.id), k = ids.indexOf(arr.id), o = i => ids[i] ? Number(S.D.tarefas.find(t => t.id === ids[i]).ordem) || 0 : null, a = o(k - 1), d = o(k + 1), id = arr.id; arr = null; if (a == null && d == null) return pintar(); let v = a == null ? d - 1 : d == null ? a + 1 : (a + d) / 2; if (a != null && d != null && !(a < d)) { ids.forEach((x, i) => { if ((Number(S.D.tarefas.find(t => t.id === x).ordem) || 0) !== i) atualizar("tarefas", x, { ordem: i }); }); return pintar(); } if (v !== (Number(S.D.tarefas.find(t => t.id === id).ordem) || 0)) atualizar("tarefas", id, { ordem: v }); pintar(); });
+  const alvo = el => $$(".alvo").forEach(x => x !== el && x.classList.remove("alvo")) || el?.classList.add("alvo"), destino = e => { const el = e.target.closest?.(".pq-col, #tabbar [data-col]"), tp = el?.dataset.tipo || el?.dataset.col; return el && tp !== arr.tp ? { el, tp } : null; };
+  document.addEventListener("dragstart", e => { const c = e.target.closest?.(".pt"), tp = c?.closest(".pq-col")?.dataset.tipo; if (!c) return; arr = { id: c.dataset.id, tp }; c.classList.add("leva"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); });
+  document.addEventListener("dragover", e => {
+    if (!arr) return; const d = destino(e); alvo(d?.el); if (d) return e.preventDefault(); const c = e.target.closest?.(".pt"); if (!c || !podeArr(arr.tp)) return; e.preventDefault();
+    const el = $(`.pt[data-id="${arr.id}"]`), r = c.getBoundingClientRect(); if (el && c !== el) c[e.clientY > r.top + r.height / 2 ? "after" : "before"](el);
+  });
+  document.addEventListener("drop", e => { if (!arr) return; e.preventDefault(); const d = destino(e); if (d) arr.para = d.tp; });
+  document.addEventListener("dragend", () => { alvo(null); if (!arr) return; if (arr.para || !podeArr(arr.tp)) { const a = arr; arr = null; return a.para ? levar(a.id, a.para) : pintar(); } const ids = $$(`.pq-col[data-tipo="${arr.tp}"] .pt`).map(c => c.dataset.id), k = ids.indexOf(arr.id), o = i => ids[i] ? Number(S.D.tarefas.find(t => t.id === ids[i]).ordem) || 0 : null, a = o(k - 1), d = o(k + 1), id = arr.id; arr = null; if (a == null && d == null) return pintar(); let v = a == null ? d - 1 : d == null ? a + 1 : (a + d) / 2; if (a != null && d != null && !(a < d)) { ids.forEach((x, i) => { if ((Number(S.D.tarefas.find(t => t.id === x).ordem) || 0) !== i) atualizar("tarefas", x, { ordem: i }); }); return pintar(); } if (v !== (Number(S.D.tarefas.find(t => t.id === id).ordem) || 0)) atualizar("tarefas", id, { ordem: v }); pintar(); });
   // virou o dia ou voltou para a tela: recomeça as diárias e busca o que mudou em outro aparelho
   const virou = () => { if (hojeSP() === S.hoje) return false; S.hoje = hojeSP(); if (S.D) { pintar(); sincronizar(true); } return true; };
   const fresco = s => { if (!document.hidden && !virou() && Date.now() - (S.sinc || 0) > s * 1000 && $("#modal").hidden && !arr) sincronizar(true); };

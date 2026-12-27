@@ -3497,3 +3497,9 @@ html.nevoa :is(.pt,.av,#nav a.tem-ini):is(.vendo,:focus-visible,:has(:focus-visi
 .modal-box .pe-soma{display:flex;gap:8px;align-items:center}.modal-box .pe-soma input{flex:1;min-width:0}
 .pe-soma button{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:14px;background:color-mix(in srgb,var(--brand) 20%,var(--card));color:var(--ink);cursor:pointer;padding:0}.pe-soma button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}.pe-soma button:active{transform:scale(.94)}
 .modal-box .pe-soma input{scroll-margin-bottom:96px}
+/* levar um card para outra coluna */
+.pq-col.alvo{outline:3px dashed var(--brand);outline-offset:-3px}
+.tabbar button.alvo{background:color-mix(in srgb,var(--brand) 24%,transparent);outline:2px dashed var(--brand);outline-offset:-2px;border-radius:14px}
+.pe-fica{margin:0 0 12px}.pe-fica .mut{display:block;font-size:12px;margin-bottom:6px}.pe-fica .ag-tipo{margin:0}
+html.escuro .toast .t-acao{color:#0f1b3d}
+.toast{width:max-content;max-width:min(92vw,460px);box-sizing:border-box}

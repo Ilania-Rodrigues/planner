@@ -60,6 +60,9 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 
 Trocar de lado pede a senha toda vez (`pedirTroca`), conferida na planilha. É uma cortina de tela: os dois lados usam a mesma planilha e a mesma cópia no aparelho.
 
+## Levar um card para outra coluna
+Pedido da dona. `levar(id, para)` em `app.js` troca só o `tipo` do mesmo registro: `id` e histórico ficam, e lista, horário e dias continuam guardados mesmo quando a coluna nova não mostra. Três caminhos: arrastar para a coluna, segurar e soltar no nome dela na barra de baixo (celular) e "Fica em" no editor. Vira diária de todo dia, a não ser que já tenha tido dias escolhidos. Ciclo não sai dos Afazeres (é o mesmo dos Estudos). Nunca leva de Pessoal para Trabalho.
+
 ## Ciclo (fila que anda sozinha)
 Afazer com `repete = "ciclo"`: `checklist` é a fila, a vez é do primeiro item não feito (`daVez`), concluir passa para o próximo (`andar`), "pular" manda para o fim e, ao fechar a fila, zera e soma uma volta em `meta`. Não precisou de coluna nova.
 
