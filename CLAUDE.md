@@ -70,7 +70,7 @@ O site é publicado pelo GitHub Pages. `apps-script/*.gs` é publicado dentro da
 4. **Testar antes de enviar:**
    - `python3 teste/testar.py` (instale o Playwright se faltar). Se uma tela mudou de propósito, atualize o teste junto. Não apague uma verificação só para passar.
    - Tire capturas com `node teste/servidor.js 8901 8902`: claro e escuro, celular (390x844) e computador, e **olhe** as imagens. O servidor é simulado; os dados dela não entram no teste.
-5. **Trocar a versão** em `sw.js` (ex.: `planner-7` vira `planner-8`) sempre que um arquivo do site mudar. Sem isso o celular continua mostrando a versão antiga.
+5. **Trocar a versão** em `sw.js` (ex.: `planner-7` vira `planner-8`) sempre que um arquivo do site mudar. Sem isso o celular continua mostrando a versão antiga. No `sw.js`, tudo é buscado com `no-cache`, inclusive a página: sem isso o navegador mistura página antiga com visual novo.
 6. **Enviar para a `main`** com uma mensagem curta que diga o que mudou.
 7. **Conferir no ar.** Veja se a publicação terminou sem erro e se o arquivo publicado é o novo. Só então diga "pronto".
 8. **Se quebrou:** `git revert` do último envio e enviar. Primeiro o site volta a funcionar, depois se descobre o motivo.
