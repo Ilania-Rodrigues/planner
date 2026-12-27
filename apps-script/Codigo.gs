@@ -9,8 +9,8 @@ const TEMAS_INICIAIS = ["Trabalho", "Casa", "Saúde", "Estudos", "Pessoal", "Laz
 const FUSO = "America/Sao_Paulo", DIAS_HISTORICO = 400;
 // colunas de cada aba. t = texto, n = número, b = sim/não. Tudo é gravado como texto simples, para a planilha não "corrigir" datas e horas.
 const ABAS = {
-  etiquetas: "id:t nome:t junto:t cor:n ordem:n criado_em:t atualizado_em:t",
-  tarefas: "id:t tipo:t titulo:t notas:t etiquetas:t checklist:t links:t local:t hora:t hora_fim:t ordem:n botao_mais:b botao_menos:b zera:t meta:n repete:t cada:n dias:t modo_mes:t inicio:t ate:t excecoes:t pausada:b prazo:t prazo_fim:t concluida_em:t criado_em:t atualizado_em:t",
+  etiquetas: "id:t nome:t junto:t cor:n ordem:n criado_em:t atualizado_em:t espaco:t",
+  tarefas: "id:t tipo:t titulo:t notas:t etiquetas:t checklist:t links:t local:t hora:t hora_fim:t ordem:n botao_mais:b botao_menos:b zera:t meta:n repete:t cada:n dias:t modo_mes:t inicio:t ate:t excecoes:t pausada:b prazo:t prazo_fim:t concluida_em:t criado_em:t atualizado_em:t espaco:t",
   tarefa_registros: "id:t id_tarefa:t data:t mais:n menos:n feita:b itens:t envios:t criado_em:t atualizado_em:t"
 };
 const COLUNAS = Object.keys(ABAS).reduce((o, k) => { o[k] = ABAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
@@ -27,9 +27,18 @@ function instalar() {
     sh.getRange(1, 1, sh.getMaxRows(), cab.length).setNumberFormat("@"); if (falta.length) sh.getRange(1, 1, 1, cab.length).setValues([cab]);
     sh.setFrozenRows(1); sh.getRange(1, 1, 1, cab.length).setFontWeight("bold");
   });
-  if (!ler_("etiquetas").length) TEMAS_INICIAIS.forEach((nome, i) => gravarNova_("etiquetas", { id: Utilities.getUuid(), nome: nome, junto: "", ordem: i + 1 }));
+  if (!ler_("etiquetas").length) TEMAS_INICIAIS.forEach((nome, i) => gravarNova_("etiquetas", { id: Utilities.getUuid(), nome: nome, junto: "", ordem: i + 1, espaco: semAcento_(nome) === "trabalho" ? "trabalho" : "pessoal" }));
+  separarEspacos_();
   const p = PropertiesService.getScriptProperties(); if (!p.getProperty("CHAVE")) p.setProperty("CHAVE", novaChave_());
   console.log("Pronto. Para ver a chave de acesso: volte à planilha, recarregue a página e use o menu Planner > Ver minha chave.");
+}
+/** Pessoal ou Trabalho: o que ainda não tem lado ganha um. O tema "Trabalho" (e o que é só dele) vai para Trabalho; o resto é Pessoal. */
+const ESPACOS = ["pessoal", "trabalho"], espaco_ = r => r.espaco === "trabalho" ? "trabalho" : "pessoal";
+function separarEspacos_() {
+  const E = ler_("etiquetas"), raiz = E.filter(x => semAcento_(x.r.nome) === "trabalho").map(x => x.r.id);
+  E.filter(x => ESPACOS.indexOf(x.r.espaco) < 0).forEach(x => { x.r.espaco = raiz.indexOf(x.r.id) >= 0 || raiz.indexOf(x.r.junto) >= 0 ? "trabalho" : "pessoal"; gravarLinha_("etiquetas", x.linha, x.r); });
+  const lado = {}; E.forEach(x => { lado[x.r.id] = espaco_(x.r); });
+  ler_("tarefas").filter(x => ESPACOS.indexOf(x.r.espaco) < 0).forEach(x => { const ids = String(x.r.etiquetas).split(";").filter(i => lado[i]); x.r.espaco = ids.length && ids.every(i => lado[i] === "trabalho") ? "trabalho" : "pessoal"; x.r.etiquetas = ids.filter(i => lado[i] === x.r.espaco).join(";"); gravarLinha_("tarefas", x.linha, x.r); });
 }
 function onOpen() { SpreadsheetApp.getUi().createMenu("Planner").addItem("Ver minha chave", "verChave").addItem("Trocar a chave", "trocarChave").addToUi(); }
 function verChave() { const c = PropertiesService.getScriptProperties().getProperty("CHAVE"), ui = SpreadsheetApp.getUi(); ui.alert("Sua chave de acesso", c ? c + "\n\nDigite no site do Planner. Não mande para ninguém." : "Rode a função instalar primeiro.", ui.ButtonSet.OK); }
@@ -74,9 +83,9 @@ const ACOES = {
   ping: () => ({}),
   prod_carregar: () => {
     const corte = Utilities.formatDate(new Date(Date.now() - DIAS_HISTORICO * 864e5), FUSO, "yyyy-MM-dd"), s = nome => ler_(nome).map(x => x.r);
-    return { hoje: hoje_(), etiquetas: s("etiquetas"), tarefas: s("tarefas"), registros: s("tarefa_registros").filter(r => r.data >= corte), ultimo_dia: PropertiesService.getScriptProperties().getProperty("ULTIMO_DIA") || "" };
+    return { hoje: hoje_(), etiquetas: s("etiquetas"), tarefas: s("tarefas"), registros: s("tarefa_registros").filter(r => r.data >= corte), ultimo_dia: PropertiesService.getScriptProperties().getProperty("ULTIMO_DIA") || "", ultimo_dia_trabalho: PropertiesService.getScriptProperties().getProperty("ULTIMO_DIA_TRABALHO") || "" };
   },
-  prod_dia: req => { if (!ehData_(req.dia)) throw erro_("validacao", "Dia inválido."); PropertiesService.getScriptProperties().setProperty("ULTIMO_DIA", req.dia); return { dia: req.dia }; },
+  prod_dia: req => { if (!ehData_(req.dia)) throw erro_("validacao", "Dia inválido."); PropertiesService.getScriptProperties().setProperty(req.espaco === "trabalho" ? "ULTIMO_DIA_TRABALHO" : "ULTIMO_DIA", req.dia); return { dia: req.dia }; },
   criar: req => trava_(() => {
     const tab = tabela_(req.tabela), r = Object.assign({}, req.registro), id = String(r.id || ""); if (!/^[\w-]{8,64}$/.test(id)) throw erro_("validacao", "Registro sem identificação.");
     const ja = ler_(tab).find(x => x.r.id === id); if (ja) return { registro: ja.r, repetido: true };   // reenvio da mesma gravação não duplica
@@ -84,7 +93,7 @@ const ACOES = {
   }),
   atualizar: req => trava_(() => {
     const tab = tabela_(req.tabela), x = ler_(tab).find(y => y.r.id === req.id); if (!x) throw erro_("nao_encontrado", "Esse registro não existe mais.");
-    const c = Object.assign({}, req.campos); delete c.id; delete c.criado_em; const r = Object.assign({}, x.r, c); regras_(tab, r); r.atualizado_em = agora_(); gravarLinha_(tab, x.linha, r); return { registro: r };
+    const c = Object.assign({}, req.campos); delete c.id; delete c.criado_em; delete c.espaco; const r = Object.assign({}, x.r, c); regras_(tab, r); r.atualizado_em = agora_(); gravarLinha_(tab, x.linha, r); return { registro: r };
   }),
   excluir: req => trava_(() => {
     const tab = tabela_(req.tabela), x = ler_(tab).find(y => y.r.id === req.id); if (!x) throw erro_("nao_encontrado", "Esse registro não existe mais.");
@@ -111,7 +120,11 @@ function tabela_(t) { if (t !== "etiquetas" && t !== "tarefas") throw erro_("tab
 
 /** Confere os dados antes de gravar. */
 function regras_(tab, r) {
-  if (tab === "etiquetas") { r.nome = String(r.nome || "").trim(); if (!r.nome) throw erro_("validacao", "Dê um nome para o tema."); if (ler_("etiquetas").some(x => x.r.id !== r.id && semAcento_(x.r.nome) === semAcento_(r.nome))) throw erro_("validacao", "Já existe o tema \"" + r.nome + "\"."); return; }
+  // Pessoal e Trabalho nunca se ligam: tema de um lado não entra em tarefa (nem em tema) do outro
+  r.espaco = espaco_(r); const mesmos = ler_("etiquetas").filter(x => espaco_(x.r) === r.espaco);
+  if (tab === "etiquetas" && r.junto && !mesmos.some(x => x.r.id === r.junto)) r.junto = "";
+  if (tab === "tarefas") r.etiquetas = String(r.etiquetas || "").split(";").filter(i => mesmos.some(x => x.r.id === i)).join(";");
+  if (tab === "etiquetas") { r.nome = String(r.nome || "").trim(); if (!r.nome) throw erro_("validacao", "Dê um nome para o tema."); if (mesmos.some(x => x.r.id !== r.id && semAcento_(x.r.nome) === semAcento_(r.nome))) throw erro_("validacao", "Já existe o tema \"" + r.nome + "\"."); return; }
   if (["habito", "diaria", "afazer"].indexOf(r.tipo) < 0) throw erro_("validacao", "Tipo de tarefa inválido."); r.titulo = String(r.titulo || "").trim(); if (!r.titulo) throw erro_("validacao", "Dê um título para a tarefa.");
   Object.keys(r).forEach(k => { if (typeof r[k] === "string" && r[k].length > 45000) throw erro_("validacao", "Texto grande demais."); });
   ["prazo", "prazo_fim", "inicio", "ate"].forEach(c => { if (r[c] && !ehData_(r[c])) throw erro_("validacao", "Data inválida."); }); if (r.hora && !ehHora_(r.hora)) throw erro_("validacao", "Hora inválida. Use 09:30.");
