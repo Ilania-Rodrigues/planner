@@ -1,6 +1,6 @@
 // Guarda os arquivos do site (nunca os dados) para abrir na hora, mesmo com internet fraca. Rede primeiro; se passar de 2,5 s, usa a cópia.
 // Ao mudar qualquer arquivo do site, troque a versão.
-const VERSAO = "planner-3";
+const VERSAO = "planner-4";
 const ARQS = ["./", "index.html", "estilo.css", "config.js", "tema.js", "api.js", "fila.js", "rotina.js", "app.js", "manifest.webmanifest", "icone.svg", "icone-192.png", "logo.svg", "logo-escuro.svg", "gatos.svg", "espia.svg", "vazio.svg", "fredoka-latin.woff2", "figtree-latin.woff2", "figtree-latin-ext.woff2"];
 self.addEventListener("install", e => e.waitUntil((async () => { const c = await caches.open(VERSAO); await Promise.all(ARQS.map(u => c.add(new Request(u, { cache: "reload" })).catch(() => null))); await self.skipWaiting(); })()));
 self.addEventListener("activate", e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith("planner-") && k !== VERSAO) await caches.delete(k); await self.clients.claim(); })()));

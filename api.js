@@ -1,5 +1,5 @@
 /* Conversa com a planilha (App da Web do Apps Script). O corpo vai como text/plain para o navegador não fazer a consulta prévia (CORS), que o Apps Script não responde.
-   A chave de acesso fica só no aparelho (localStorage) e vai em cada chamada. */
+   A dona digita a senha uma vez (acao "entrar"); o aparelho recebe e guarda uma chave interna, que vai em cada chamada. A senha não fica guardada. */
 "use strict";
 window.PlannerAPI = (() => {
   const CFG = window.PLANNER_CONFIG || {}, K = "planner_chave"; let mem = "";
@@ -11,9 +11,9 @@ window.PlannerAPI = (() => {
     let r; try { r = await fetch(endereco(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ ...dados, acao, chave: ch }), redirect: "follow", cache: "no-store", credentials: "omit" }); }
     catch (e) { throw new Error("Não consegui falar com a planilha. Confira a internet. Se ela estiver boa, o acesso do App da Web pode não estar em “Qualquer pessoa”."); }
     const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { throw new Error("A planilha não respondeu direito. Confira se o App da Web está com acesso para “Qualquer pessoa”."); }
-    if (!j.ok && j.codigo === "chave" && ch !== chave() && acao !== "ping") throw new Error("A chave foi trocada enquanto isso. Tentando de novo.");   // resposta atrasada, da chave antiga
+    if (!j.ok && j.codigo === "chave" && ch !== chave() && acao !== "entrar") throw new Error("A senha foi trocada enquanto isso. Tentando de novo.");   // resposta atrasada, da chave antiga
     if (!j.ok) throw Object.assign(new Error(j.erro || "Erro na planilha."), { codigo: j.codigo }); return j;
   }
-  const testar = v => { window.__APRES = false; return chamar("ping", {}, v); };
-  return { chamar, testar, endereco, guardarChave, configurada: () => !!endereco() && !!chave() };
+  const entrar = async v => { window.__APRES = false; guardarChave((await chamar("entrar", { senha: v }, "")).chave); };
+  return { chamar, entrar, endereco, guardarChave, configurada: () => !!endereco() && !!chave() };
 })();

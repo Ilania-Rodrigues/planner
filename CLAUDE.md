@@ -11,14 +11,14 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 |---|---|
 | `config.js` | endereço da API, nome e cor (`areia`, `rosa`, `lilas`, `verde`, `azul`, `bebe`). Único arquivo pessoal |
 | `index.html`, `estilo.css`, `app.js` | tela, visual e comportamento |
-| `api.js` | conversa com a planilha e guarda a chave no aparelho |
+| `api.js` | conversa com a planilha e guarda a chave interna no aparelho |
 | `fila.js` | gravações ficam no aparelho até a planilha confirmar (funciona sem internet) |
 | `rotina.js` | cálculo das repetições (funções puras) |
 | `sw.js` | cópia do site para abrir rápido e sem internet |
 | `teste/` | planilha simulada (`servidor.js`) e teste completo (`testar.py`) |
 
 ## Regras que não podem quebrar
-1. **A chave de acesso nunca entra no código, no chat ou em documento.** Este repositório é público. Ela vive nas Propriedades do script e no aparelho da dona. Quem digita é ela.
+1. **A senha nunca entra no código, no chat ou em documento.** Ela é escolhida pela dona na planilha (menu Planner > Escolher minha senha) e só o embaralhado fica guardado. Entrar (`entrar_`) troca a senha por uma chave interna; 10 erros fecham a entrada por 15 minutos. Este repositório é público. Ela vive nas Propriedades do script e no aparelho da dona. Quem digita é ela.
 2. Marcar manda a **mudança** (+1, item tal feito), nunca o total, e toda gravação passa por `fila.js`. É isso que evita perder toque sem internet ou com dois aparelhos.
 3. O registro nasce com `id` criado no site, e o servidor ignora id repetido. Não trocar.
 4. Tudo é gravado na planilha como texto simples (`@`), para o Google não transformar data e hora em outra coisa.
@@ -33,6 +33,6 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js` (`planner-3` vira `planner-4`), rodar `python3 teste/testar.py` e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js` (`planner-4` vira `planner-5`), rodar `python3 teste/testar.py` e enviar para a `main`.
 - **Codigo.gs**: colar no editor do Apps Script, salvar e ir em Implantar > **Gerenciar implantações** > lápis > Versão: **Nova versão** > Implantar. Usar "Nova implantação" mudaria o endereço e desligaria o site.
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.

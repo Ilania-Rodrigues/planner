@@ -379,22 +379,22 @@
     const tr = new Set(["e0", "e9"]); [...E.map(e => [e, e.id]), ...T.map(t => [t, t.etiquetas])].forEach(([r, id]) => { r.espaco = tr.has(id) ? "trabalho" : "pessoal"; });
     return { etiquetas: E, tarefas: T, registros: R, ultimo_dia: h, ultimo_dia_trabalho: h };
   }
-  // ------------------------------------------------------------------ entrada: a chave fica só neste aparelho, nunca no código do site
-  // chave trocada na planilha: pede a nova e guarda o que ainda não foi enviado
-  const chaveMudou = () => { API.guardarChave(""); const n = FILA.n(); entrada("A chave mudou. Digite a nova." + (n ? ` ${n === 1 ? "Sua última alteração será enviada" : `Suas ${n} últimas alterações serão enviadas`} assim que você entrar.` : "")); };
+  // ------------------------------------------------------------------ entrada: a senha é digitada uma vez; o aparelho guarda só a chave interna
+  // senha trocada na planilha: pede de novo e guarda o que ainda não foi enviado
+  const chaveMudou = () => { API.guardarChave(""); const n = FILA.n(); entrada("Digite a sua senha de novo." + (n ? ` ${n === 1 ? "Sua última alteração será enviada" : `Suas ${n} últimas alterações serão enviadas`} assim que você entrar.` : "")); };
   function entrada(msg = "") {
     semDados(); S.sess = (S.sess || 0) + 1; fecharModal(); $("#nav").innerHTML = ""; document.body.classList.add("entrada");
     if (!API.endereco()) { $("#app").innerHTML = `<div class="ent"><h1>${esc(NOME)}</h1><p>Falta ligar o site à planilha: coloque o endereço do App da Web em <b>config.js</b>.</p><button type="button" class="btn ghost" data-exemplo>Ver com tarefas de exemplo</button></div>`; return; }
-    $("#app").innerHTML = `<form class="ent" id="fEnt"><h1>${esc(NOME)}</h1><p>Digite a sua chave de acesso. Ela fica guardada só neste aparelho.</p><input type="password" id="iChave" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Chave de acesso" aria-label="Chave de acesso"><p class="erro" id="eEnt" role="alert">${esc(msg)}</p><button type="submit" class="btn" id="bEnt">Entrar</button><button type="button" class="btn ghost" data-exemplo>Ver com tarefas de exemplo</button><p class="mut">Esqueceu a chave? Na sua planilha do Planner, menu <b>Planner</b>, opção <b>Ver minha chave</b>.</p></form>`;
+    $("#app").innerHTML = `<form class="ent" id="fEnt"><h1>${esc(NOME)}</h1><p>Digite a sua senha. É só na primeira vez em cada aparelho.</p><input type="password" id="iChave" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Sua senha" aria-label="Sua senha"><p class="erro" id="eEnt" role="alert">${esc(msg)}</p><button type="submit" class="btn" id="bEnt">Entrar</button><button type="button" class="btn ghost" data-exemplo>Ver com tarefas de exemplo</button><p class="mut">Esqueceu a senha? Na planilha, menu <b>Planner</b>, opção <b>Escolher minha senha</b>, e crie outra.</p></form>`;
     $("#fEnt").onsubmit = async e => {
-      e.preventDefault(); const v = $("#iChave").value.trim(), er = $("#eEnt"), b = $("#bEnt"); if (!v) { er.textContent = "Digite a chave."; return; } b.disabled = true; b.textContent = "Entrando…"; er.textContent = "";
-      try { await API.testar(v); API.guardarChave(v); document.body.classList.remove("entrada"); await carregar(); FILA.enviar(); }
-      catch (x) { er.textContent = x.codigo === "chave" ? "Chave errada. Confira e tente de novo." : x.message; b.disabled = false; b.textContent = "Entrar"; }
+      e.preventDefault(); const v = $("#iChave").value.trim(), er = $("#eEnt"), b = $("#bEnt"); if (!v) { er.textContent = "Digite a senha."; return; } b.disabled = true; b.textContent = "Entrando…"; er.textContent = "";
+      try { await API.entrar(v); document.body.classList.remove("entrada"); await carregar(); FILA.enviar(); }
+      catch (x) { er.textContent = x.codigo === "senha" ? "Senha errada. Confira e tente de novo." : x.message; b.disabled = false; b.textContent = "Entrar"; }
     };
     if (matchMedia("(min-width:701px)").matches) $("#iChave").focus();
   }
   function sair() {
-    const n = FILA.n(); abrirModal(`<div class="mhd"><h3>Sair deste aparelho?</h3><button type="button" class="xbtn" data-fecha aria-label="Fechar">×</button></div><p class="mut">${n ? `Ainda ${n === 1 ? "há 1 alteração que não foi salva" : `há ${n} alterações que não foram salvas`} na planilha. Se sair agora, ${n === 1 ? "ela se perde" : "elas se perdem"}.` : "Suas tarefas continuam salvas na planilha. Para voltar, é só digitar a chave."}</p><div class="row acoes macoes"><div></div><div><button type="button" class="btn ghost" data-fecha>Ficar</button> <button type="button" class="btn" data-sim>Sair</button></div></div>`);
+    const n = FILA.n(); abrirModal(`<div class="mhd"><h3>Sair deste aparelho?</h3><button type="button" class="xbtn" data-fecha aria-label="Fechar">×</button></div><p class="mut">${n ? `Ainda ${n === 1 ? "há 1 alteração que não foi salva" : `há ${n} alterações que não foram salvas`} na planilha. Se sair agora, ${n === 1 ? "ela se perde" : "elas se perdem"}.` : "Suas tarefas continuam salvas na planilha. Para voltar, é só digitar a senha."}</p><div class="row acoes macoes"><div></div><div><button type="button" class="btn ghost" data-fecha>Ficar</button> <button type="button" class="btn" data-sim>Sair</button></div></div>`);
     $("#modalBody").onclick = e => { if (e.target.closest("[data-fecha]")) return fecharModal(); if (e.target.closest("[data-sim]")) { fecharModal(); FILA.limpar(); API.guardarChave(""); try { localStorage.removeItem("planner_cache"); } catch (er) { /* ok */ } entrada(); } };
   }
   async function carregar() {
