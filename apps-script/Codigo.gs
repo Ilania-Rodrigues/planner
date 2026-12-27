@@ -10,7 +10,7 @@ const FUSO = "America/Sao_Paulo", DIAS_HISTORICO = 400;
 // colunas de cada aba. t = texto, n = número, b = sim/não. Tudo é gravado como texto simples, para a planilha não "corrigir" datas e horas.
 const ABAS = {
   etiquetas: "id:t nome:t junto:t cor:n ordem:n criado_em:t atualizado_em:t espaco:t",
-  tarefas: "id:t tipo:t titulo:t notas:t etiquetas:t checklist:t links:t local:t hora:t hora_fim:t ordem:n botao_mais:b botao_menos:b zera:t meta:n repete:t cada:n dias:t modo_mes:t inicio:t ate:t excecoes:t pausada:b prazo:t prazo_fim:t concluida_em:t criado_em:t atualizado_em:t espaco:t choque_ok:t",
+  tarefas: "id:t tipo:t titulo:t notas:t etiquetas:t checklist:t links:t local:t hora:t hora_fim:t ordem:n botao_mais:b botao_menos:b zera:t meta:n repete:t cada:n dias:t modo_mes:t inicio:t ate:t excecoes:t pausada:b prazo:t prazo_fim:t concluida_em:t criado_em:t atualizado_em:t espaco:t choque_ok:t conta:t",
   tarefa_registros: "id:t id_tarefa:t data:t mais:n menos:n feita:b itens:t envios:t criado_em:t atualizado_em:t"
 };
 // Site de Estudos (pasta estudos/): banco de dados PRÓPRIO, a planilha DB_ESTUDOS. Nunca misturar com a DB_PLANNER.
@@ -37,7 +37,7 @@ const ABAS_FLASHCARDS = {
   fla_imagens: "id:t nome:t dados:t criado_em:t atualizado_em:t",
   fla_ajustes: "id:t dados:t criado_em:t atualizado_em:t"
 };
-const VERSAO_ABAS = "4";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
+const VERSAO_ABAS = "5";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
 const TODAS = Object.assign({}, ABAS, ABAS_ESTUDOS, ABAS_FLASHCARDS), COLUNAS = Object.keys(TODAS).reduce((o, k) => { o[k] = TODAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
 
 // ------------------------------------------------------------------ instalação e menu da planilha
