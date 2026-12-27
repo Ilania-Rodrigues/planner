@@ -3423,3 +3423,37 @@ html.v-verde.cofre:not(.escuro){--bg:#eff3ec;--ink:#28312a;--mut:#5f6b60;--line:
 html.v-azul.cofre:not(.escuro){--bg:#eef2f6;--ink:#26303a;--mut:#5d6974;--line:#d6dfe8;--card:#fbfdff;--brand:#3d5f80;--brand2:#3d5f80;--nav:#e0e8f0;--latao:#3f709c;--teal:#3d5f80}
 html.escuro:not(.v-areia) .tabfab{background:var(--brand)!important;color:#fff!important;box-shadow:none!important}html.escuro:not(.v-areia) .tabfab svg{stroke:#fff}
 html.escuro.v-rosa{--ouro:#eaa3b4;--brand:#a4566a}html.escuro.v-lilas{--ouro:#c0a8ea;--brand:#6f58a0}html.escuro.v-verde{--ouro:#9ccb9e;--brand:#4b7a4f}html.escuro.v-azul{--ouro:#93bfe6;--brand:#3f6e9c}
+
+/* ---------------------------------------------------------------- Pessoal | Trabalho, logo e azul bebê com gatinhos */
+@font-face{font-family:Fredoka;src:url(fredoka-latin.woff2) format("woff2");font-weight:300 700;font-display:swap}
+.espaco{position:relative;display:grid;grid-template-columns:1fr 1fr;flex:none;width:236px;height:42px;padding:4px;box-sizing:border-box;border-radius:999px;background:color-mix(in srgb,var(--brand) 16%,var(--card));box-shadow:inset 0 0 0 1px var(--line)}
+.espaco i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:999px;background:var(--brand);transition:transform .28s cubic-bezier(.3,1.3,.5,1)}
+html[data-espaco=trabalho] .espaco i{transform:translateX(100%)}
+.espaco button{position:relative;border:0;background:none;box-shadow:none;padding:0;margin:0;font:600 15px/1 Fredoka,Figtree,sans-serif;color:var(--mut);cursor:pointer;border-radius:999px;min-height:0}
+.espaco button.on{color:#fff}.espaco button:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+body.entrada .espaco{display:none}
+.side .lg{height:46px;max-width:166px;width:auto;object-fit:contain;object-position:left}.lg.noite,.lg.mini{display:none}html.escuro .lg.claro{display:none}html.escuro .lg.noite{display:block}.lg-top{width:38px;height:38px;border-radius:12px;display:block}
+html.side-min .side .lg.claro,html.side-min .side .lg.noite{display:none}html.side-min .side .lg.mini{display:block;height:38px}
+.gatinho{display:none}
+@media (max-width:700px){.prod .top{flex-wrap:wrap!important;row-gap:10px}.prod .top .espaco{order:9;width:100%;height:44px}}
+
+html.v-bebe.cofre:not(.escuro){--bg:#dceefd;--ink:#27435c;--mut:#54708a;--line:#c3def5;--card:#fff;--brand:#3c7fb6;--brand2:#3c7fb6;--nav:#eaf5fe;--latao:#3576ab;--teal:#3c7fb6;--fio:#c9e2f7}
+html.escuro.v-bebe{--ouro:#a9d6fb;--brand:#3f7db3}
+html.v-bebe{background:#dceefd}html.v-bebe body{background:none}html.v-bebe body::before{content:"";position:fixed;inset:0;z-index:-1;background:#dceefd url(gatos.svg) 0 0/560px}
+html.escuro.v-bebe{background:#0d1829}html.escuro.v-bebe body::before{background:linear-gradient(rgba(13,24,41,.86),rgba(13,24,41,.86)),url(gatos.svg) 0 0/560px}html.escuro.v-bebe .topacoes button.on{color:#14304a}
+html.v-bebe h1,html.v-bebe h2,html.v-bebe h3:not(.pt h3),html.v-bebe .ent h1,html.v-bebe .btn{font-family:Fredoka,Figtree,sans-serif}
+html.v-bebe.cofre:not(.escuro) .espaco{background:#cfe7fb;box-shadow:inset 0 0 0 1px #b5d8f5}
+html.v-bebe.cofre:not(.escuro) .espaco i{background:#fff;box-shadow:0 2px 6px rgba(60,127,182,.28)}
+html.v-bebe.cofre:not(.escuro) .espaco button{color:#4a6b88}html.v-bebe.cofre:not(.escuro) .espaco button.on{color:#24557f}
+html.v-bebe.cofre:not(.escuro) .top,html.v-bebe.cofre:not(.escuro) .side{background:#edf6fe}
+html.v-bebe.cofre:not(.escuro) #nav a.on{background:#c5e2fa;color:#24557f}
+html.v-bebe.cofre:not(.escuro) .btn:not(.ghost):not(.temabtn):not(.apresbtn):not(.perigo){background:#a9d6fb;color:#1d4a70;border-color:transparent}
+html.v-bebe.cofre:not(.escuro) .tabfab{background:#ffb8cb!important;color:#7a2f47!important}html.v-bebe.cofre:not(.escuro) .tabfab svg{stroke:#7a2f47}
+html.v-bebe .pq-col{background:color-mix(in srgb,var(--card) 95%,transparent);border-radius:26px;padding:16px;box-sizing:border-box;align-self:start}
+html.escuro.v-bebe .pq-col{background:rgba(19,32,52,.96)}
+html.v-bebe .pagehd{background:color-mix(in srgb,var(--card) 95%,transparent);border-radius:22px;padding:14px 20px!important;position:relative}
+html.escuro.v-bebe .pagehd{background:rgba(19,32,52,.96)}
+html.v-bebe .pt{border-radius:20px}html.v-bebe .gatinho{display:block;width:120px;margin:10px auto 8px}html.v-bebe .pq-vz{text-align:center}
+@media (min-width:701px){html.v-bebe .pagehd{margin-top:46px!important}html.v-bebe .pagehd::before{content:"";position:absolute;right:26px;bottom:calc(100% - 12px);width:128px;height:56px;background:url(espia.svg) center bottom/contain no-repeat;pointer-events:none}}
+html.v-bebe .ent{position:relative;margin-top:16vh}html.v-bebe .ent::before{content:"";position:absolute;left:50%;bottom:calc(100% - 13px);width:190px;height:82px;transform:translateX(-50%);background:url(espia.svg) center bottom/contain no-repeat}
+.brand .brand-txt[hidden]{display:none!important}

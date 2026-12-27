@@ -14,12 +14,27 @@
     diaria: { n: "Diárias", um: "diária", novo: "Adicionar uma diária", ph: "ÁREA | TIPO | DETALHE", vazio: "O que se repete: reunião, ponto, estudo. Volta sozinha nos dias marcados.", f: [["", "Hoje"], ["outras", "Outros dias"], ["todas", "Todas"]] },
     afazer: { n: "Afazeres", um: "afazer", novo: "Adicionar um afazer", ph: "ÁREA | TIPO | DETALHE", vazio: "O que se faz uma vez só: consulta, compra, entrega. Some quando você conclui.", f: [["", "A fazer"], ["data", "Com data"], ["feitos", "Concluídos"]] }
   };
-  const S = { hoje: hojeSP(), etq: "", busca: "", col: ler("planner_col", "diaria"), filtro: { habito: "", diaria: "", afazer: "" }, aberto: new Set(), apres: apresLigada(), D: null, saindo: new Set() };
+  const S = { hoje: hojeSP(), esp: ler("planner_espaco", "pessoal") === "trabalho" ? "trabalho" : "pessoal", B: null, etq: "", busca: "", col: ler("planner_col", "diaria"), filtro: { habito: "", diaria: "", afazer: "" }, aberto: new Set(), apres: apresLigada(), D: null, saindo: new Set() };
   const CFG = window.PLANNER_CONFIG || {}, NOME = CFG.nome || "Meu Planner";
   const mapa = l => /^https?:\/\//i.test(l) ? { u: l, n: /meet|zoom|teams/i.test(l) ? "Entrar na reunião" : "Abrir link" } : { u: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(l), n: l };
 
   // ------------------------------------------------------------------ dados
-  const vazio = () => ({ etiquetas: [], tarefas: [], registros: [], ultimo_dia: "" });
+  // Pessoal e Trabalho são duas gavetas separadas (S.B). A tela inteira só enxerga S.D, que é a gaveta aberta: nada de uma aparece na outra.
+  const ESPACOS = { pessoal: "Pessoal", trabalho: "Trabalho" }, espDe = r => r?.espaco === "trabalho" ? "trabalho" : "pessoal";
+  function separar(D) {
+    const B = {}; for (const k in ESPACOS) {
+      const E = D.etiquetas.filter(e => espDe(e) === k), T = D.tarefas.filter(t => espDe(t) === k), ie = new Set(E.map(e => e.id)), it = new Set(T.map(t => t.id));
+      B[k] = { etiquetas: E.map(e => e.junto && !ie.has(e.junto) ? { ...e, junto: "" } : e), tarefas: T, registros: D.registros.filter(r => it.has(r.id_tarefa)), ultimo_dia: (k === "trabalho" ? D.ultimo_dia_trabalho : D.ultimo_dia) || "" };
+    } return B;
+  }
+  const juntar = B => ({ etiquetas: [...B.pessoal.etiquetas, ...B.trabalho.etiquetas], tarefas: [...B.pessoal.tarefas, ...B.trabalho.tarefas], registros: [...B.pessoal.registros, ...B.trabalho.registros], ultimo_dia: B.pessoal.ultimo_dia, ultimo_dia_trabalho: B.trabalho.ultimo_dia });
+  const abrirDados = D => { S.B = separar(D); S.D = S.B[S.esp]; indexar(); }, semDados = () => { S.B = S.D = null; };
+  const chaveEspaco = () => { document.documentElement.dataset.espaco = S.esp; $$("#espaco [data-espaco]").forEach(b => { const on = b.dataset.espaco === S.esp; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; }); };
+  function trocarEspaco(k) {
+    if (!ESPACOS[k] || k === S.esp) return; S.esp = k; guardar("planner_espaco", k); chaveEspaco();
+    S.etq = ""; S.busca = ""; S.aberto.clear(); S.saindo.clear(); S.filtro = { habito: "", diaria: "", afazer: "" }; clearTimeout(S.bt); $("#pBusca").value = ""; clearTimeout(toastT); $("#toast").hidden = true; $("#toast").classList.remove("in");
+    if (!S.B) return; S.D = S.B[k]; indexar(); $$("[data-novo]").forEach(i => { i.value = ""; }); pintar(); window.scrollTo({ top: 0 }); perguntarOntem();
+  }
   function indexar() {
     S.reg = new Map(); for (const r of S.D.registros) { const k = r.id_tarefa; (S.reg.get(k) || S.reg.set(k, []).get(k)).push(r); }
     S.etqs = [...S.D.etiquetas].sort((a, b) => (Number(a.ordem) || 0) - (Number(b.ordem) || 0) || a.nome.localeCompare(b.nome, "pt-BR"));
@@ -30,14 +45,14 @@
   const linksDe = t => { const a = json(t.links || "[]", []); return Array.isArray(a) ? a.filter(l => l && /^https?:\/\//i.test(l.u)) : []; };
   const itensFeitosEm = (t, d) => new Set(json(regDia(t, d)?.itens || "[]", [])), comExc = (v, d) => [...new Set([...String(v || "").split(";").filter(Boolean), d])].sort().join(";");
   const itensFeitos = t => t.tipo === "diaria" ? new Set(json(regDia(t, S.hoje)?.itens || "[]", [])) : new Set(lista(t).filter(i => i.f).map(i => i.id));
-  const FILA = window.FilaProd, salvarCache = () => { if (!S.apres) guardar("planner_cache", { em: Date.now(), D: S.D }); };
+  const FILA = window.FilaProd, salvarCache = () => { if (!S.apres) guardar("planner_cache", { em: Date.now(), D: juntar(S.B) }); };
   let sincT = 0;
   async function sincronizar(silencio) {
     if (S.apres || !API.configurada()) return; const ss = S.sess; if (FILA.n()) { S.quer = true; FILA.enviar(); if (S.D) return; } const v = ++sincT;   // primeiro sai o que está pendente
     try {
       const r = await API.chamar("prod_carregar"); if (S.apres || ss !== S.sess) return; if (v !== sincT || (FILA.n() && S.D)) { S.quer = true; if (!FILA.n()) sincronizar(true); return; }
-      const novo = { etiquetas: r.etiquetas, tarefas: r.tarefas, registros: r.registros, ultimo_dia: r.ultimo_dia }, igual = S.D && JSON.stringify(novo) === JSON.stringify(S.D);
-      S.D = novo; S.sinc = Date.now(); S.sincDia = S.hoje; S.quer = false; status(); if (!igual) { indexar(); salvarCache(); pintar(); } perguntarOntem();
+      const novo = { etiquetas: r.etiquetas, tarefas: r.tarefas, registros: r.registros, ultimo_dia: r.ultimo_dia, ultimo_dia_trabalho: r.ultimo_dia_trabalho }, igual = S.B && JSON.stringify(separar(novo)) === JSON.stringify(S.B);
+      if (!igual) abrirDados(novo); S.sinc = Date.now(); S.sincDia = S.hoje; S.quer = false; status(); if (!igual) { salvarCache(); pintar(); } perguntarOntem();
     } catch (e) { if (ss !== S.sess) return; console.error(e); if (e.codigo === "chave") return chaveMudou(); if (!S.D) erroTela(e); else { status("Sem conexão"); if (!silencio) toast("Não consegui atualizar: " + e.message, "erro"); } }
   }
   // Gravação instantânea: a tela muda na hora e a mudança fica guardada no aparelho (fila.js) até a planilha confirmar.
@@ -46,7 +61,7 @@
   FILA.muda = () => { status(); if (S.quer && !FILA.n() && !S.apres) sincronizar(true); };
   FILA.chave = () => { if (!S.apres) chaveMudou(); };
   FILA.descarte = e => { S.quer = true; toast("Não salvou: " + e.message, "erro"); };
-  const criar = (tab, r) => { const reg = { id: uuid(), criado_em: new Date().toISOString(), ...r }; S.D[tab].push(reg); indexar(); gravar("criar", { tabela: tab, registro: { ...r, id: reg.id } }); return reg; };
+  const criar = (tab, r) => { r = { ...r, espaco: S.esp }; const reg = { id: uuid(), criado_em: new Date().toISOString(), ...r }; S.D[tab].push(reg); indexar(); gravar("criar", { tabela: tab, registro: { ...r, id: reg.id } }); return reg; };
   const atualizar = (tab, id, campos) => {
     const x = S.D[tab].find(r => r.id === id); if (!x) return;
     // mudou o dia ou a hora: o "Já sei" antigo não vale para o horário novo
@@ -130,7 +145,7 @@
     $("#app").innerHTML = `${S.apres ? `<div class="aviso leve pq-ap">Tarefas de exemplo, nada é salvo. Toque no olho para voltar às suas.</div>` : ""}<div class="pagehd"><div><h1>${data[0].toUpperCase() + data.slice(1)}</h1><p>${resumo}</p></div>${S.etq || S.busca ? `<button type="button" class="btn ghost small" data-limpa>${esc([nomeE, S.busca && `“${S.busca}”`].filter(Boolean).join(" · "))} ✕</button>` : ""}</div>
       <div class="pq" data-col="${S.col}">${Object.entries(TIPOS).map(([k, T]) => { const L = daColuna(k); return `<section class="pq-col" data-tipo="${k}"><div class="pq-hd"><h2>${T.n}</h2><div class="pq-fs" role="group" aria-label="Filtrar ${T.n}">${T.f.map(([v, n]) => `<button type="button" class="${S.filtro[k] === v ? "on" : ""}" data-filtro="${k}|${v}">${n}</button>`).join("")}</div></div>
         <div class="pq-novo"><input type="text" data-novo="${k}" placeholder="${T.novo}" maxlength="200" autocomplete="off" enterkeyhint="done" value="${esc(rasc[k] || "")}"><button type="button" data-novo-abre="${k}" aria-label="${T.novo} com detalhes">${MAIS}</button></div>
-        <div class="pq-li">${L.map(cartao).join("") || `<p class="pq-vz">${S.busca || S.etq ? "Nada com esse filtro." : S.filtro[k] ? "Nada aqui." : S.D.tarefas.some(t => t.tipo === k && !(k === "afazer" && t.concluida_em)) ? (k === "diaria" ? "Nenhuma diária para hoje." : "Tudo feito.") : T.vazio}</p>`}</div></section>`; }).join("")}</div>`;
+        <div class="pq-li">${L.map(cartao).join("") || `<p class="pq-vz"><img src="vazio.svg" alt="" class="gatinho">${S.busca || S.etq ? "Nada com esse filtro." : S.filtro[k] ? "Nada aqui." : S.D.tarefas.some(t => t.tipo === k && !(k === "afazer" && t.concluida_em)) ? (k === "diaria" ? "Nenhuma diária para hoje." : "Tudo feito.") : T.vazio}</p>`}</div></section>`; }).join("")}</div>`;
     if (foco) { const i = $(`[data-novo="${foco}"]`); i.focus(); i.value = txt; i.setSelectionRange(txt.length, txt.length); }
     if (dono) $(dono, $("#app"))?.focus({ preventScroll: true }); S.toque = null; menu();
   }
@@ -269,7 +284,7 @@
   }
   // Primeira abertura do dia: pergunta o que ficou sem marcar ontem (como o Habitica), sem punição nenhuma.
   function perguntarOntem() {
-    if (S.apres || !S.D || S.sincDia !== S.hoje || S.D.ultimo_dia === S.hoje || !$("#modal").hidden) return; const ult = S.D.ultimo_dia, dia = S.hoje, fim = () => { S.D.ultimo_dia = dia; gravar("prod_dia", { dia }); }, on = rotMais(S.hoje, -1);
+    if (S.apres || !S.D || S.sincDia !== S.hoje || S.D.ultimo_dia === S.hoje || !$("#modal").hidden) return; const ult = S.D.ultimo_dia, dia = S.hoje, fim = () => { S.D.ultimo_dia = dia; gravar("prod_dia", { dia, espaco: S.esp }); }, on = rotMais(S.hoje, -1);
     const L = ult ? S.D.tarefas.filter(t => t.tipo === "diaria" && rotVence(t, on) && !feitaEm(t, on) && String(t.criado_em || "").slice(0, 10) <= on) : []; if (!L.length) return fim();
     abrirModal(`<div class="mhd"><h3>Ficou algo de ontem?</h3><button type="button" class="xbtn" data-fecha aria-label="Fechar">×</button></div><p class="mut" style="margin-top:0">Marque o que você fez ontem (${ddmm(on)}) e esqueceu de registrar.</p><ul class="pe-on">${L.map(t => `<li><label><input type="checkbox" value="${t.id}"> <span>${esc(t.titulo)}</span></label></li>`).join("")}</ul><div class="row acoes macoes"><div></div><div><button type="button" class="btn" data-ok>Começar o dia</button></div></div>`);
     S.aoFechar = fim; $("#modalBody").onclick = e => { if (!e.target.closest("[data-ok],[data-fecha]")) return; if (e.target.closest("[data-ok]")) $$(".pe-on input:checked").forEach(i => marcar(S.D.tarefas.find(t => t.id === i.value), on, { feita: true })); fecharModal(); pintar(); };
@@ -279,6 +294,7 @@
   const vib = () => { try { navigator.vibrate?.(12); } catch (e) { /* sem vibração */ } };
   document.addEventListener("click", e => {
     const q = s => e.target.closest?.(s); let x; const T = id => S.D.tarefas.find(t => t.id === id);
+    if (x = q("[data-espaco]")) { if (x.closest("#espaco")) return trocarEspaco(x.dataset.espaco); }
     if (q("#btnTema")) { const d = document.documentElement, es = !d.classList.contains("escuro"); d.classList.toggle("escuro", es); try { localStorage.setItem("planner_tema", es ? "escuro" : "claro"); } catch (er) { /* ok */ } return; }
     if (q("#sideTg")) { const m = !document.documentElement.classList.contains("side-min"); document.documentElement.classList.toggle("side-min", m); try { localStorage.setItem("planner_menu", m ? "1" : "0"); } catch (er) { /* ok */ } return; }
     if (q("[data-ir-etq]")) { $("#nav").classList.toggle("open"); return; }
@@ -308,6 +324,7 @@
   });
   document.addEventListener("input", e => { if (e.target.id === "pBusca") { S.busca = e.target.value.trim(); clearTimeout(S.bt); S.bt = setTimeout(pintar, 140); } });
   document.addEventListener("keydown", e => {
+    if (e.target.closest?.("#espaco") && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); trocarEspaco(e.key === "ArrowRight" ? "trabalho" : "pessoal"); return $("#espaco .on").focus(); }
     if (e.key === "Escape") { if (!$("#modal").hidden) return fecharModal(); $("#nav").classList.remove("open"); }
     if (e.target.dataset?.novo && e.key === "Enter") { e.preventDefault(); return novoRapido(e.target.dataset.novo, e.target.value); }
     if (e.target.dataset?.edita && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); editar(e.target.dataset.edita); }
@@ -324,7 +341,7 @@
   setInterval(() => fresco(90), 30000); document.addEventListener("visibilitychange", () => fresco(15)); window.addEventListener("focus", () => fresco(15));
   // outra aba deste navegador mudou algo: usa o que ela guardou
   window.addEventListener("storage", e => { if (S.apres || (e.key !== "planner_chave" && e.key !== null)) return; if (!API.configurada()) entrada(); else if (document.body.classList.contains("entrada")) carregar(); });   // saiu ou entrou em outra aba
-  window.addEventListener("storage", e => { if (e.key !== "planner_cache" || !API.configurada() || S.apres || !e.newValue) return; const c = json(e.newValue, null); if (c?.D?.tarefas) { S.D = c.D; indexar(); pintar(); } });
+  window.addEventListener("storage", e => { if (e.key !== "planner_cache" || !API.configurada() || S.apres || !e.newValue) return; const c = json(e.newValue, null); if (c?.D?.tarefas) { abrirDados(c.D); pintar(); } });
 
   // ------------------------------------------------------------------ apresentação: exemplos de uma pessoa fictícia
   function exemplo() {
@@ -333,13 +350,15 @@
     const d1 = add("diaria", "TRABALHO | AGENDA | REVISAR O DIA", "e0", { hora: "08:00", notas: "Separar as três prioridades." }), d2 = add("diaria", "SAÚDE | TREINO | ACADEMIA", "e2", { hora: "18:30", checklist: JSON.stringify([{ id: "a", t: "Aquecimento" }, { id: "b", t: "Força" }, { id: "c", t: "Alongamento" }]) }); add("diaria", "CASA | PLANTAS | REGAR", "e1", { repete: "diaria", cada: 2, inicio: rotMais(h, -4) });
     for (let i = 0; i < 9; i++) reg(d1, rotMais(h, -i), { feita: true }); for (let i = 1; i < 5; i++) reg(d2, rotMais(h, -i), { feita: true }); reg(d2, h, { itens: '["a"]', feita: false });
     add("afazer", "SAÚDE | CONSULTA | CHECK-UP", "e2", { prazo: rotMais(h, 1), hora: "14:00", hora_fim: "15:00", local: "Clínica Central" }); add("afazer", "ESTUDOS | CURSO | ENTREGAR ATIVIDADE", "e3", { prazo: h, checklist: JSON.stringify([{ id: "a", t: "Ler o capítulo", f: true }, { id: "b", t: "Escrever o resumo", f: false }]), links: JSON.stringify([{ t: "Material", u: "https://example.com/material" }]) }); add("afazer", "CASA | COMPRA | LUMINÁRIA", "e1");
-    return { etiquetas: E, tarefas: T, registros: R, ultimo_dia: h };
+    E.push({ id: "e9", nome: "Reuniões", junto: "", cor: 8, ordem: 9 }); const rl = add("habito", "Organizar a mesa", "e0", { meta: 1 }); reg(rl, h, { mais: 1 }); add("diaria", "REUNIÕES | EQUIPE | ALINHAMENTO", "e9", { hora: "10:00", hora_fim: "10:30" }); add("afazer", "TRABALHO | RELATÓRIO | ENVIAR", "e0", { prazo: h, hora: "17:00" }); add("afazer", "REUNIÕES | CLIENTE | PREPARAR PAUTA", "e9", { prazo: rotMais(h, 2) });
+    const tr = new Set(["e0", "e9"]); [...E.map(e => [e, e.id]), ...T.map(t => [t, t.etiquetas])].forEach(([r, id]) => { r.espaco = tr.has(id) ? "trabalho" : "pessoal"; });
+    return { etiquetas: E, tarefas: T, registros: R, ultimo_dia: h, ultimo_dia_trabalho: h };
   }
   // ------------------------------------------------------------------ entrada: a chave fica só neste aparelho, nunca no código do site
   // chave trocada na planilha: pede a nova e guarda o que ainda não foi enviado
   const chaveMudou = () => { API.guardarChave(""); const n = FILA.n(); entrada("A chave mudou. Digite a nova." + (n ? ` ${n === 1 ? "Sua última alteração será enviada" : `Suas ${n} últimas alterações serão enviadas`} assim que você entrar.` : "")); };
   function entrada(msg = "") {
-    S.D = null; S.sess = (S.sess || 0) + 1; fecharModal(); $("#nav").innerHTML = ""; document.body.classList.add("entrada");
+    semDados(); S.sess = (S.sess || 0) + 1; fecharModal(); $("#nav").innerHTML = ""; document.body.classList.add("entrada");
     if (!API.endereco()) { $("#app").innerHTML = `<div class="ent"><h1>${esc(NOME)}</h1><p>Falta ligar o site à planilha: coloque o endereço do App da Web em <b>config.js</b>.</p><button type="button" class="btn ghost" data-exemplo>Ver com tarefas de exemplo</button></div>`; return; }
     $("#app").innerHTML = `<form class="ent" id="fEnt"><h1>${esc(NOME)}</h1><p>Digite a sua chave de acesso. Ela fica guardada só neste aparelho.</p><input type="password" id="iChave" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Chave de acesso" aria-label="Chave de acesso"><p class="erro" id="eEnt" role="alert">${esc(msg)}</p><button type="submit" class="btn" id="bEnt">Entrar</button><button type="button" class="btn ghost" data-exemplo>Ver com tarefas de exemplo</button><p class="mut">Esqueceu a chave? Na sua planilha do Planner, menu <b>Planner</b>, opção <b>Ver minha chave</b>.</p></form>`;
     $("#fEnt").onsubmit = async e => {
@@ -354,9 +373,9 @@
     $("#modalBody").onclick = e => { if (e.target.closest("[data-fecha]")) return fecharModal(); if (e.target.closest("[data-sim]")) { fecharModal(); FILA.limpar(); API.guardarChave(""); try { localStorage.removeItem("planner_cache"); } catch (er) { /* ok */ } entrada(); } };
   }
   async function carregar() {
-    document.body.classList.remove("entrada"); window.__APRES = S.apres; if (S.apres) { S.D = exemplo(); indexar(); return pintar(); }
+    document.body.classList.remove("entrada"); window.__APRES = S.apres; chaveEspaco(); if (S.apres) { abrirDados(exemplo()); return pintar(); }
     if (!API.configurada()) return entrada();
-    const c = ler("planner_cache", null); if (c?.D?.tarefas) { S.D = c.D; indexar(); pintar(); } else { S.D = null; esqueleto(); } await sincronizar(!!c);
+    const c = ler("planner_cache", null); if (c?.D?.tarefas) { abrirDados(c.D); pintar(); } else { semDados(); esqueleto(); } await sincronizar(!!c);
   }
   document.title = NOME; $$(".brand-nome").forEach(b => { b.textContent = NOME; });
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

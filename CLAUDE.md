@@ -9,7 +9,7 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 
 | Arquivo | Para quê |
 |---|---|
-| `config.js` | endereço da API, nome e cor (`areia`, `rosa`, `lilas`, `verde`, `azul`). Único arquivo pessoal |
+| `config.js` | endereço da API, nome e cor (`areia`, `rosa`, `lilas`, `verde`, `azul`, `bebe`). Único arquivo pessoal |
 | `index.html`, `estilo.css`, `app.js` | tela, visual e comportamento |
 | `api.js` | conversa com a planilha e guarda a chave no aparelho |
 | `fila.js` | gravações ficam no aparelho até a planilha confirmar (funciona sem internet) |
@@ -24,7 +24,12 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 4. Tudo é gravado na planilha como texto simples (`@`), para o Google não transformar data e hora em outra coisa.
 5. Nunca renomear nem apagar abas ou colunas. Coluna nova: acrescentar em `ABAS` no `Codigo.gs` e rodar `instalar()` de novo (não apaga nada).
 
+6. **Pessoal e Trabalho são duas gavetas que nunca se ligam** (pedido da dona). Coluna `espaco` em `etiquetas` e `tarefas` (`pessoal` ou `trabalho`; vazio = pessoal). No site, `S.B` guarda as duas e a tela só enxerga `S.D`, a aberta: nunca ler `S.B` para mostrar algo. No servidor, `regras_` tira tema do outro lado e `espaco` não muda depois de criado.
+
+## Visual
+Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
+
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js` (`planner-1` vira `planner-2`), rodar `python3 teste/testar.py` e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js` (`planner-2` vira `planner-3`), rodar `python3 teste/testar.py` e enviar para a `main`.
 - **Codigo.gs**: colar no editor do Apps Script, salvar e ir em Implantar > **Gerenciar implantações** > lápis > Versão: **Nova versão** > Implantar. Usar "Nova implantação" mudaria o endereço e desligaria o site.
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
