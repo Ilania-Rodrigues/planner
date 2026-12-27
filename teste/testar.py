@@ -10,6 +10,8 @@ def T(t): return next(x for x in aba("tarefas") if x["titulo"]==t)
 def nova(b,**k):
     c=b.new_context(**{"viewport":{"width":1366,"height":820},"locale":"pt-BR","timezone_id":"America/Sao_Paulo","bypass_csp":True,**k}); q=c.new_page(); q.on("pageerror",lambda e:er.append(str(e))); q.on("console",lambda m:er.append(m.text) if m.type=="error" and "ERR_" not in m.text and "Sem conexão" not in m.text and "chave" not in m.text.lower() and "Failed to fetch" not in m.text else None); return c,q
 def vazia(q): q.wait_for_function("FilaProd.n()===0",timeout=20000); time.sleep(.2)
+def troca(q,e,s="gatinha2026"):
+    q.click(f"#espaco [data-espaco={e}]"); q.fill("#iTroca",s); q.press("#iTroca","Enter"); q.wait_for_function(f"document.documentElement.dataset.espaco==='{e}'"); q.wait_for_selector("#modal",state="hidden")
 def entra(q,ch):
     q.fill("#iChave",ch); q.click("#bEnt")
 try:
@@ -35,7 +37,7 @@ try:
     q.fill("#iChave","meio-dig"); q.evaluate("window.dispatchEvent(new Event('focus'))"); q.wait_for_timeout(700); assert q.input_value("#iChave")=="meio-dig"; entra(q,"gatinha2026"); q.wait_for_selector(".pq"); vazia(q); assert T("CASA | PENDENTE"); ok("saiu de todos os aparelhos: pede a senha sem perder o que estava pendente")
     # Pessoal e Trabalho: duas gavetas que nunca se ligam
     api=lambda **k:json.loads(urllib.request.urlopen(urllib.request.Request(A+"/exec",data=json.dumps({"chave":"novac-havep-arate-ste22",**k}).encode())).read())
-    nav=lambda:q.inner_text("#nav"); app=lambda:q.inner_text("#app"); tr=lambda e:q.click(f"#espaco [data-espaco={e}]")
+    nav=lambda:q.inner_text("#nav"); app=lambda:q.inner_text("#app"); tr=lambda e:troca(q,e)
     assert "Casa" in nav() and "Trabalho" not in nav() and "CASA | PENDENTE" in app(); q.fill("[data-novo=habito]","rascunho pessoal"); tr("trabalho"); q.wait_for_timeout(300)
     assert "Trabalho" in nav() and not any(x in nav() for x in("Casa","Saúde","Estudos","Pessoal","Lazer")); assert not any(x in app() for x in("CASA","SAÚDE","Beber")); assert q.input_value("[data-novo=habito]")==""
     q.fill("[data-novo=afazer]","casa | projeto secreto"); q.press("[data-novo=afazer]","Enter"); vazia(q); s=T("CASA | PROJETO SECRETO"); assert s["espaco"]=="trabalho" and s["etiquetas"]==""
@@ -45,17 +47,23 @@ try:
     tr("trabalho"); q.reload(); q.wait_for_selector(".pq"); q.wait_for_timeout(700); assert "SECRETO" in app() and "PENDENTE" not in app()
     sa=next(x["id"] for x in aba("etiquetas") if x["nome"]=="Saúde"); api(acao="atualizar",tabela="tarefas",id=s["id"],campos={"etiquetas":sa,"espaco":"pessoal"}); s=T("CASA | PROJETO SECRETO"); assert s["etiquetas"]=="" and s["espaco"]=="trabalho"
     tw=next(x["id"] for x in aba("etiquetas") if x["nome"]=="Trabalho"); api(acao="atualizar",tabela="etiquetas",id=sa,campos={"junto":tw}); assert next(x for x in aba("etiquetas") if x["id"]==sa)["junto"]==""; tr("pessoal"); q.wait_for_timeout(300); ok("Pessoal e Trabalho não se misturam: menu, busca, temas, choque de horário, recarregar e a própria planilha recusa")
+    # trocar de lado pede a senha, toda vez
+    lado=lambda:q.evaluate("document.documentElement.dataset.espaco")
+    q.click("#espaco [data-espaco=trabalho]"); assert "SECRETO" not in q.inner_text("body"); q.click("#bTroca"); assert "Digite" in q.inner_text("#eTroca"); q.fill("#iTroca","errada1"); q.press("#iTroca","Enter"); q.wait_for_function("document.querySelector('#eTroca').textContent.includes('Senha errada')"); assert lado()=="pessoal"
+    g("/__fora?1"); q.fill("#iTroca","gatinha2026"); q.click("#bTroca"); q.wait_for_function("document.querySelector('#eTroca').textContent.includes('Sem conexão')"); assert lado()=="pessoal"; g("/__fora"); q.click(".troca [data-fecha]"); q.wait_for_selector("#modal",state="hidden"); assert lado()=="pessoal" and "SECRETO" not in app()
+    g("/__lento?900"); q.click("#espaco [data-espaco=trabalho]"); q.fill("#iTroca","gatinha2026"); q.click("#bTroca"); q.click(".troca .xbtn"); q.wait_for_timeout(1800); g("/__lento?0"); assert lado()=="pessoal"
+    q.focus("#espaco .on"); q.keyboard.press("ArrowRight"); assert lado()=="pessoal" and q.is_visible("#iTroca"); q.keyboard.press("Escape"); q.wait_for_selector("#modal",state="hidden"); troca(q,"trabalho"); assert "SECRETO" in app(); troca(q,"pessoal"); ok("trocar de lado pede a senha: errada, cancelar, sem internet e teclado não passam")
     # relógio e avisos de horário, cada lado com os seus
     import datetime; hj=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%Y-%m-%d"); av=lambda:q.inner_text("#avisos") if q.locator("#avisos").count() else ""
     def hora(x): q.clock.set_fixed_time(hj+"T"+x+":00-03:00"); q.wait_for_timeout(1300)
-    hora("09:15"); assert q.inner_text("#relogio b")=="09:15"; q.click("#espaco [data-espaco=trabalho]"); q.wait_for_timeout(200)
+    hora("09:15"); assert q.inner_text("#relogio b")=="09:15"; troca(q,"trabalho"); q.wait_for_timeout(200)
     def cria(tit,ini,fim=""):
         q.click("[data-novo-abre=afazer]"); q.fill("#pTit",tit); q.click("[data-pz]:nth-child(1)"); q.fill("#pHora",ini); q.fill("#pHoraF",fim); q.click("#pSalvar"); q.wait_for_timeout(400)
     cria("reunião | equipe","10:00"); assert av()=="",av(); hora("09:30"); assert "Faltam 30 min" in av() and "REUNIÃO | EQUIPE" in av() and "10:00" in av(); hora("09:59"); assert "Falta 1 min" in av(); hora("10:00"); assert "É agora" in av(); hora("10:20"); assert "Passou do horário" in av() and "há 20 min" in av()
-    q.click("#espaco [data-espaco=pessoal]"); q.wait_for_timeout(300); assert "REUNIÃO" not in av() and "REUNIÃO" not in q.inner_text("body"); q.click("#espaco [data-espaco=trabalho]"); q.wait_for_timeout(300); assert "Passou do horário" in av()
+    troca(q,"pessoal"); q.wait_for_timeout(300); assert "REUNIÃO" not in av() and "REUNIÃO" not in q.inner_text("body"); troca(q,"trabalho"); q.wait_for_timeout(300); assert "Passou do horário" in av()
     q.click("#avisos .av-ok"); q.wait_for_timeout(300); assert av()==""; vazia(q); assert T("REUNIÃO | EQUIPE")["concluida_em"]
     cria("cliente | visita","10:30","11:30"); assert "Faltam 10 min" in av(); q.click("#avisos .av-x"); assert av()==""; hora("11:00"); assert "Está na hora" in av(); hora("11:30"); assert "Passou do horário" in av(); q.click("#avisos .av-x"); hora("11:31"); assert av()==""; q.reload(); q.wait_for_selector(".pq"); q.wait_for_timeout(500); assert av()==""; vazia(q)
-    q.click("#espaco [data-espaco=pessoal]"); q.wait_for_timeout(300); ok("relógio e avisos: 30 min antes, na hora, depois, concluir, dispensar e cada lado com os seus")
+    troca(q,"pessoal"); q.wait_for_timeout(300); ok("relógio e avisos: 30 min antes, na hora, depois, concluir, dispensar e cada lado com os seus")
     # sair com a planilha lenta e com outra aba aberta
     q2=c.new_page(); q2.goto(B); q2.wait_for_selector(".pq"); g("/__lento?1500"); q.reload(); q.wait_for_selector(".pq"); q.click("[data-sai]"); q.click("[data-sim]"); q.wait_for_selector("#iChave"); q2.wait_for_selector("#iChave",timeout=3000); q.wait_for_timeout(2600); assert q.is_visible("#iChave") and q2.is_visible("#iChave"); g("/__lento?0"); assert q.evaluate("Object.keys(localStorage).filter(k=>/chave|cache|fila/.test(k)).length")==0; ok("sair apaga tudo do aparelho, nas duas abas, mesmo com a planilha lenta"); c.close()
     for cor in ("areia","rosa","lilas","verde","azul","bebe"):
