@@ -9,10 +9,10 @@ erro() { echo "::error::$*"; exit 1; }
 [ -n "${SCRIPT_ID:-}" ] || erro "Falta o segredo SCRIPT_ID."
 API="$(grep -oE 'https://script\.google\.com/macros/s/[A-Za-z0-9_-]+/exec' config.js | head -1 || true)"; [ -n "$API" ] || erro "Não achei o endereço /exec em config.js."
 IMPL="$(echo "$API" | sed -E 's#.*/s/([^/]+)/exec#\1#')"
-printf '%s' "$CLASPRC_JSON" > "$T/rc.json"; chmod 600 "$T/rc.json"
+printf '%s' "$CLASPRC_JSON" > "$T/.rc.json"; chmod 600 "$T/.rc.json"
 prj() { mkdir -p "$1"; printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > "$1/.clasp.json"; }
 # roda o clasp sem mostrar a saída (pode trazer dados da conta); mostra só um motivo resumido
-roda() { local d="$1"; shift; if ! (cd "$d" && clasp -A "$T/rc.json" "$@") > "$T/saida" 2>&1; then
+roda() { local d="$1"; shift; if ! (cd "$d" && clasp -A "$T/.rc.json" "$@") > "$T/saida" 2>&1; then
   if grep -qiE 'invalid_grant|not logged|unauthorized|401' "$T/saida"; then erro "O acesso ao Google venceu ou foi retirado. Refaça a credencial (segredo CLASPRC_JSON)."; fi
   if grep -qiE 'usersettings|Apps Script API' "$T/saida"; then erro "Ligue a API do Apps Script em https://script.google.com/home/usersettings e rode de novo."; fi
   if grep -qiE 'syntax error' "$T/saida"; then erro "O Google recusou o código por erro de sintaxe. Nada mudou no site."; fi
