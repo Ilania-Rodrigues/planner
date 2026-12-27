@@ -138,7 +138,7 @@ const ACOES = {
   },
   prod_dia: req => { if (!ehData_(req.dia)) throw erro_("validacao", "Dia inválido."); PropertiesService.getScriptProperties().setProperty(req.espaco === "trabalho" ? "ULTIMO_DIA_TRABALHO" : "ULTIMO_DIA", req.dia); return { dia: req.dia }; },
   /** Estudos: tudo de uma vez, mais o ciclo (que mora no Planner, lado pessoal). */
-  est_carregar: () => { const s = nome => ler_(nome).map(x => x.r); return { hoje: hoje_(), materias: s("est_materias"), assuntos: s("est_assuntos"), simulados: s("est_simulados"), semanas: s("est_semanas"), ciclo: s("tarefas").filter(t => t.tipo === "afazer" && t.repete === "ciclo" && !t.concluida_em && espaco_(t) === "pessoal" && /estud|concurso/.test(semAcento_(t.titulo)))[0] || null }; },
+  est_carregar: () => { const s = nome => ler_(nome).map(x => x.r); return { hoje: hoje_(), materias: s("est_materias"), assuntos: s("est_assuntos"), simulados: s("est_simulados"), semanas: s("est_semanas"), ciclo: cicloEstudos_() }; },
   /** Traz muitos registros de uma vez. O que já existe (mesmo id) não é tocado. */
   est_importar: req => trava_(() => {
     const feito = {}; ["est_materias", "est_assuntos", "est_simulados", "est_semanas"].forEach(tab => {
@@ -173,7 +173,7 @@ const ACOES = {
   prod_marcar: req => trava_(() => {
     if (!ehData_(req.data)) throw erro_("validacao", "Data inválida."); const t = ler_("tarefas").find(x => x.r.id === req.id_tarefa); if (!t) throw erro_("nao_encontrado", "Essa tarefa não existe mais.");
     const itens = req.itens && typeof req.itens === "object" && !Array.isArray(req.itens) ? req.itens : null, L = lista_(t.r.checklist) || [], envio = String(req.envio || "").replace(/[^\w-]/g, "").slice(0, 40);
-    if (t.r.tipo === "afazer") { if (itens) { t.r.checklist = JSON.stringify(L.map(i => itens[i.id] === undefined ? i : Object.assign({}, i, { f: itens[i.id] === true }))); t.r.atualizado_em = agora_(); gravarLinha_("tarefas", t.linha, t.r); } return { tarefa: t.r }; }
+    if (t.r.tipo === "afazer") { if (itens) { t.r.checklist = JSON.stringify(L.map(i => itens[i.id] === undefined ? i : Object.assign({}, i, { f: itens[i.id] === true }))); t.r.atualizado_em = agora_(); gravarLinha_("tarefas", t.linha, t.r); semanaDoCiclo_(t.r, itens, L, req.data); } return { tarefa: t.r }; }
     const x = ler_("tarefa_registros").find(y => y.r.id_tarefa === req.id_tarefa && y.r.data === req.data), r = x ? x.r : { id: Utilities.getUuid(), id_tarefa: req.id_tarefa, data: req.data, mais: 0, menos: 0, feita: false, itens: "" }, ja = String(r.envios || "").split(";").filter(String);
     if (envio && ja.indexOf(envio) >= 0) return { registro: r, repetido: true };
     if (req.soma) ["mais", "menos"].forEach(c => { r[c] = Math.max(0, Math.min(999, (Number(r[c]) || 0) + (Math.round(Number(req.soma[c])) || 0))); }); if (req.feita !== undefined) r.feita = req.feita === true;
@@ -181,6 +181,21 @@ const ACOES = {
     if (envio) r.envios = ja.concat(envio).slice(-20).join(";"); if (x) { r.atualizado_em = agora_(); gravarLinha_("tarefa_registros", x.linha, r); return { registro: r }; } return { registro: gravarNova_("tarefa_registros", r) };
   })
 };
+/** O card do ciclo de estudos é um só: afazer pessoal do tipo ciclo, de preferência com "estudos" ou "concurso" no título. */
+function cicloEstudos_() { const L = ler_("tarefas").map(x => x.r).filter(t => t.tipo === "afazer" && t.repete === "ciclo" && !t.concluida_em && espaco_(t) === "pessoal"); return L.filter(t => /estud|concurso/.test(semAcento_(t.titulo)))[0] || L[0] || null; }
+/** Matéria concluída no card do Planner também marca a semana no site de Estudos. Desfazer logo em seguida desmarca, mas só se foi este toque que marcou. Um erro aqui nunca atrapalha o Planner. */
+function semanaDoCiclo_(t, itens, antes, data) {
+  try {
+    if (t.repete !== "ciclo") return; const c = cicloEstudos_(); if (!c || c.id !== t.id) return;
+    const d = new Date(data + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); const ini = d.toISOString().slice(0, 10), mats = ler_("est_materias").map(x => x.r), memo = CacheService.getScriptCache();
+    antes.filter(i => itens[i.id] !== undefined && (i.f === true) !== (itens[i.id] === true)).forEach(i => {
+      const m = mats.filter(x => x.ciclo === true && semAcento_(x.nome) === semAcento_(i.t))[0]; if (!m) return;
+      const s = ler_("est_semanas").filter(x => x.r.inicio === ini)[0], k = "ciclo|" + ini + "|" + m.id + "|" + i.id; let M = {}; try { M = JSON.parse(s && s.r.marcas || "{}") || {}; } catch (e) { M = {}; }
+      if (itens[i.id] === true) { if (M[m.id] === "ok") return; M[m.id] = "ok"; memo.put(k, "1", 900); } else { if (!memo.get(k)) return; delete M[m.id]; memo.remove(k); }
+      if (s) { s.r.marcas = JSON.stringify(M); s.r.atualizado_em = agora_(); gravarLinha_("est_semanas", s.linha, s.r); } else gravarNova_("est_semanas", { id: "sem-" + ini, inicio: ini, marcas: JSON.stringify(M) });
+    });
+  } catch (e) { console.warn("semana do ciclo: " + (e && e.message || e)); }
+}
 function tabela_(t) { if (["etiquetas", "tarefas", "est_materias", "est_assuntos", "est_simulados", "est_semanas"].indexOf(t) < 0) throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
 
 /** Estudos: confere os dados antes de gravar. */
