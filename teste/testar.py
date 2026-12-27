@@ -31,13 +31,25 @@ try:
     # chave trocada com alteração pendente: pede a nova e envia o que faltava
     g("/__troca"); q.fill("[data-novo=afazer]","casa | pendente"); q.press("[data-novo=afazer]","Enter"); q.wait_for_selector("#iChave",timeout=8000); assert "chave mudou" in q.inner_text("#eEnt") and "enviada" in q.inner_text("#eEnt")
     q.fill("#iChave","meio-dig"); q.evaluate("window.dispatchEvent(new Event('focus'))"); q.wait_for_timeout(700); assert q.input_value("#iChave")=="meio-dig"; entra(q,"novachaveparateste22"); q.wait_for_selector(".pq"); vazia(q); assert T("CASA | PENDENTE"); ok("chave trocada: pede a nova sem perder o que estava pendente")
+    # Pessoal e Trabalho: duas gavetas que nunca se ligam
+    api=lambda **k:json.loads(urllib.request.urlopen(urllib.request.Request(A+"/exec",data=json.dumps({"chave":"novac-havep-arate-ste22",**k}).encode())).read())
+    nav=lambda:q.inner_text("#nav"); app=lambda:q.inner_text("#app"); tr=lambda e:q.click(f"#espaco [data-espaco={e}]")
+    assert "Casa" in nav() and "Trabalho" not in nav() and "CASA | PENDENTE" in app(); q.fill("[data-novo=habito]","rascunho pessoal"); tr("trabalho"); q.wait_for_timeout(300)
+    assert "Trabalho" in nav() and not any(x in nav() for x in("Casa","Saúde","Estudos","Pessoal","Lazer")); assert not any(x in app() for x in("CASA","SAÚDE","Beber")); assert q.input_value("[data-novo=habito]")==""
+    q.fill("[data-novo=afazer]","casa | projeto secreto"); q.press("[data-novo=afazer]","Enter"); vazia(q); s=T("CASA | PROJETO SECRETO"); assert s["espaco"]=="trabalho" and s["etiquetas"]==""
+    q.click("[data-etq-edita]"); q.fill("#pEtA","Casa"); q.press("#pEtA","Enter"); vazia(q); assert sorted(x["espaco"] for x in aba("etiquetas") if x["nome"]=="Casa")==["pessoal","trabalho"]; assert q.eval_on_selector_all("#pEts [data-en]","L=>L.map(i=>i.value)")==["Trabalho","Casa"]; q.click(".macoes [data-fecha]"); q.wait_for_timeout(300)
+    q.click("[data-novo-abre=afazer]"); assert "Saúde" not in q.inner_text("#modalBody") and "Lazer" not in q.inner_text("#modalBody"); q.fill("#pTit","saúde | x"); q.click("[data-pz]:nth-child(2)"); q.fill("#pHora","14:00"); assert "Bate com" not in q.inner_text("#modalBody"); q.click("[data-fecha]"); q.wait_for_timeout(300)
+    q.fill("#pBusca","pendente"); q.wait_for_timeout(300); assert "PENDENTE" not in app(); tr("pessoal"); q.wait_for_timeout(300); assert q.input_value("#pBusca")=="" and "SECRETO" not in app() and "CASA | PENDENTE" in app(); q.fill("#pBusca","secreto"); q.wait_for_timeout(300); assert "SECRETO" not in app(); q.fill("#pBusca",""); q.wait_for_timeout(300)
+    tr("trabalho"); q.reload(); q.wait_for_selector(".pq"); q.wait_for_timeout(700); assert "SECRETO" in app() and "PENDENTE" not in app()
+    sa=next(x["id"] for x in aba("etiquetas") if x["nome"]=="Saúde"); api(acao="atualizar",tabela="tarefas",id=s["id"],campos={"etiquetas":sa,"espaco":"pessoal"}); s=T("CASA | PROJETO SECRETO"); assert s["etiquetas"]=="" and s["espaco"]=="trabalho"
+    tw=next(x["id"] for x in aba("etiquetas") if x["nome"]=="Trabalho"); api(acao="atualizar",tabela="etiquetas",id=sa,campos={"junto":tw}); assert next(x for x in aba("etiquetas") if x["id"]==sa)["junto"]==""; tr("pessoal"); q.wait_for_timeout(300); ok("Pessoal e Trabalho não se misturam: menu, busca, temas, choque de horário, recarregar e a própria planilha recusa")
     # sair com a planilha lenta e com outra aba aberta
     q2=c.new_page(); q2.goto(B); q2.wait_for_selector(".pq"); g("/__lento?1500"); q.reload(); q.wait_for_selector(".pq"); q.click("[data-sai]"); q.click("[data-sim]"); q.wait_for_selector("#iChave"); q2.wait_for_selector("#iChave",timeout=3000); q.wait_for_timeout(2600); assert q.is_visible("#iChave") and q2.is_visible("#iChave"); g("/__lento?0"); assert q.evaluate("Object.keys(localStorage).filter(k=>/chave|cache|fila/.test(k)).length")==0; ok("sair apaga tudo do aparelho, nas duas abas, mesmo com a planilha lenta"); c.close()
-    for cor in ("areia","rosa","lilas","verde","azul"):
+    for cor in ("areia","rosa","lilas","verde","azul","bebe"):
       for tm in ("claro","escuro"):
         for nm,w,h in (("pc",1366,820),("cel",390,844)):
           c,q=nova(b,viewport={"width":w,"height":h},bypass_csp=False); c.add_init_script(f"localStorage.setItem('planner_tema','{tm}');localStorage.setItem('planner_apres','\"1\"')"); q.goto(B+f"c-{cor}/"); q.wait_for_selector(".pt >> visible=true"); q.wait_for_timeout(250); q.screenshot(path=f"/tmp/d_{cor}_{tm}_{nm}.png"); assert q.evaluate("document.documentElement.scrollWidth")<=w,(cor,tm,nm)
           if cor in("areia","rosa") and nm=="cel": q.click("[data-novo-abre=atual]"); q.wait_for_timeout(350); q.screenshot(path=f"/tmp/d_{cor}_{tm}_ed.png"); q.click(".mhd [data-fecha]"); q.wait_for_timeout(300); q.click("#tabbar [data-ir-etq]"); q.wait_for_timeout(300); q.screenshot(path=f"/tmp/d_{cor}_{tm}_menu.png")
           c.close()
-    ok("cinco cores, claro e escuro, computador e celular"); assert not er,er; print(n,"verificações passaram.")
+    ok("seis cores, claro e escuro, computador e celular"); assert not er,er; print(n,"verificações passaram.")
 finally: srv.terminate()
