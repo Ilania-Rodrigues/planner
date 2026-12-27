@@ -1,0 +1,31 @@
+# Publica apps-script/ dentro da planilha, sem precisar de computador ligado.
+# Roda sozinho quando algo em apps-script/ muda na main. À mão: aba Actions > Planilha > Run workflow (conferir não muda nada).
+name: Planilha
+on:
+  push:
+    branches: [main]
+    paths: ["apps-script/*.gs", "apps-script/appsscript.json"]
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "conferir = só compara; publicar = envia"
+        type: choice
+        options: [conferir, publicar]
+        default: conferir
+permissions: { contents: read }
+concurrency: { group: planilha, cancel-in-progress: false }
+jobs:
+  planilha:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install -g @google/clasp@2.4.2
+      - name: Conferir ou publicar
+        run: bash apps-script/publicar.sh "${{ github.event_name == 'push' && 'publicar' || inputs.modo }}"
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
