@@ -30,7 +30,7 @@ function instalar() {
   if (!ler_("etiquetas").length) TEMAS_INICIAIS.forEach((nome, i) => gravarNova_("etiquetas", { id: Utilities.getUuid(), nome: nome, junto: "", ordem: i + 1, espaco: semAcento_(nome) === "trabalho" ? "trabalho" : "pessoal" }));
   separarEspacos_();
   const p = PropertiesService.getScriptProperties(); if (!p.getProperty("CHAVE")) p.setProperty("CHAVE", novaChave_());
-  console.log("Pronto. Para ver a chave de acesso: volte à planilha, recarregue a página e use o menu Planner > Ver minha chave.");
+  console.log("Pronto. Para escolher a sua senha: volte à planilha, recarregue a página e use o menu Planner > Escolher minha senha.");
 }
 /** Pessoal ou Trabalho: o que ainda não tem lado ganha um. O tema "Trabalho" (e o que é só dele) vai para Trabalho; o resto é Pessoal. */
 const ESPACOS = ["pessoal", "trabalho"], espaco_ = r => r.espaco === "trabalho" ? "trabalho" : "pessoal";
@@ -40,11 +40,34 @@ function separarEspacos_() {
   const lado = {}; E.forEach(x => { lado[x.r.id] = espaco_(x.r); });
   ler_("tarefas").filter(x => ESPACOS.indexOf(x.r.espaco) < 0).forEach(x => { const ids = String(x.r.etiquetas).split(";").filter(i => lado[i]); x.r.espaco = ids.length && ids.every(i => lado[i] === "trabalho") ? "trabalho" : "pessoal"; x.r.etiquetas = ids.filter(i => lado[i] === x.r.espaco).join(";"); gravarLinha_("tarefas", x.linha, x.r); });
 }
-function onOpen() { SpreadsheetApp.getUi().createMenu("Planner").addItem("Ver minha chave", "verChave").addItem("Trocar a chave", "trocarChave").addToUi(); }
-function verChave() { const c = PropertiesService.getScriptProperties().getProperty("CHAVE"), ui = SpreadsheetApp.getUi(); ui.alert("Sua chave de acesso", c ? c + "\n\nDigite no site do Planner. Não mande para ninguém." : "Rode a função instalar primeiro.", ui.ButtonSet.OK); }
-function trocarChave() {
-  const ui = SpreadsheetApp.getUi(); if (ui.alert("Trocar a chave?", "Todos os aparelhos vão pedir a chave nova. Suas tarefas não mudam.", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
-  PropertiesService.getScriptProperties().setProperty("CHAVE", novaChave_()); verChave();
+function onOpen() { SpreadsheetApp.getUi().createMenu("Planner").addItem("Escolher minha senha", "escolherSenha").addItem("Sair de todos os aparelhos", "sairDeTodos").addToUi(); }
+/** A dona escolhe a senha aqui. Trocar a senha tira os aparelhos que já estavam dentro. */
+function escolherSenha() {
+  const ui = SpreadsheetApp.getUi(), p = PropertiesService.getScriptProperties(), tinha = !!p.getProperty("SENHA");
+  const r = ui.prompt("Escolher minha senha", "Digite a senha que você quer usar para entrar no Planner (6 letras ou números, no mínimo). Não use a mesma do e-mail ou do banco.", ui.ButtonSet.OK_CANCEL); if (r.getSelectedButton() !== ui.Button.OK) return;
+  try { definirSenha_(r.getResponseText()); } catch (e) { ui.alert("Senha não trocada", e.message, ui.ButtonSet.OK); return; }
+  ui.alert("Senha salva", tinha ? "Todos os aparelhos vão pedir a senha nova." : "Já pode entrar no Planner com ela.", ui.ButtonSet.OK);
+}
+function sairDeTodos() {
+  const ui = SpreadsheetApp.getUi(); if (ui.alert("Sair de todos os aparelhos?", "Todos vão pedir a senha de novo. Suas tarefas não mudam.", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  PropertiesService.getScriptProperties().setProperty("CHAVE", novaChave_()); ui.alert("Feito", "Agora é só entrar de novo com a sua senha.", ui.ButtonSet.OK);
+}
+/** Guarda só o embaralhado da senha, nunca a senha. */
+function definirSenha_(s) {
+  const n = senha_(s), p = PropertiesService.getScriptProperties(); if (n.length < 6) throw erro_("validacao", "A senha precisa ter pelo menos 6 letras ou números.");
+  if (/^(.)\1+$/.test(n) || "01234567890".indexOf(n) >= 0 || "09876543210".indexOf(n) >= 0 || ["planner", "ilania", "ilaniarodrigues", "senha123", "qwerty", "abcdef", "abc123"].indexOf(n) >= 0) throw erro_("validacao", "Essa é fácil demais de adivinhar. Misture uma palavra com números.");
+  const sal = Utilities.getUuid(), tinha = !!p.getProperty("SENHA"); p.setProperty("SENHA", sal + "|" + embaralha_(sal, n)); if (tinha || !p.getProperty("CHAVE")) p.setProperty("CHAVE", novaChave_()); CacheService.getScriptCache().remove("erros");
+}
+const senha_ = s => semAcento_(s).replace(/[\s-]/g, "");   // maiúscula, acento e espaço não importam
+function embaralha_(sal, n) { let h = n; for (let i = 0; i < 200; i++) h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, sal + h + n).map(b => ((b & 255) + 256).toString(16).slice(1)).join(""); return h; }
+/** Senha certa devolve a chave interna do aparelho (longa, a dona nem vê). 10 erros seguidos fecham a porta por 15 minutos; quem já está dentro continua. */
+function entrar_(req) {
+  const guardada = PropertiesService.getScriptProperties().getProperty("SENHA"); if (!guardada) throw erro_("sem_senha", "Você ainda não escolheu a sua senha. Na planilha: menu Planner > Escolher minha senha.");
+  return trava_(() => {
+    const c = CacheService.getScriptCache(), n = Number(c.get("erros")) || 0; if (n >= 10) throw erro_("espera", "Muitas tentativas erradas. Espere 15 minutos e tente de novo.");
+    const [sal, h] = guardada.split("|"); if (embaralha_(sal, senha_(req.senha)) !== h) { c.put("erros", String(n + 1), 900); throw erro_("senha", "Senha errada."); }
+    c.remove("erros"); return { chave: PropertiesService.getScriptProperties().getProperty("CHAVE") };
+  });
 }
 /** 20 letras e números, sem os que confundem (0/o, 1/l/i), em grupos de 5. */
 function novaChave_() {
@@ -62,6 +85,7 @@ function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents), chave = PropertiesService.getScriptProperties().getProperty("CHAVE");
     if (!chave) throw erro_("chave", "O Planner ainda não foi instalado. Rode a função instalar.");
+    if (req.acao === "entrar") return json_(Object.assign({ ok: true }, entrar_(req)));
     if (normal_(req.chave) !== normal_(chave)) throw erro_("chave", "Chave de acesso errada.");
     const f = Object.prototype.hasOwnProperty.call(ACOES, req.acao) ? ACOES[req.acao] : null; if (!f) throw erro_("validacao", "Ação desconhecida.");
     return json_(Object.assign({ ok: true }, f(req)));
