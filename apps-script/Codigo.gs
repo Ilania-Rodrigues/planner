@@ -13,7 +13,18 @@ const ABAS = {
   tarefas: "id:t tipo:t titulo:t notas:t etiquetas:t checklist:t links:t local:t hora:t hora_fim:t ordem:n botao_mais:b botao_menos:b zera:t meta:n repete:t cada:n dias:t modo_mes:t inicio:t ate:t excecoes:t pausada:b prazo:t prazo_fim:t concluida_em:t criado_em:t atualizado_em:t espaco:t",
   tarefa_registros: "id:t id_tarefa:t data:t mais:n menos:n feita:b itens:t envios:t criado_em:t atualizado_em:t"
 };
-const COLUNAS = Object.keys(ABAS).reduce((o, k) => { o[k] = ABAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
+// Site de Estudos (pasta estudos/): banco de dados PRÓPRIO, a planilha DB_ESTUDOS. Nunca misturar com a DB_PLANNER.
+// O endereço da planilha não é segredo: ela é privada, só a conta da dona abre.
+const DB_ESTUDOS = "147RMTCS43U_rQ6gMiEK0tGlbb0YBn-896pDSBFt37gg";
+const ABAS_ESTUDOS = {
+  // Marcas: "ok", "na" (não se aplica) ou vazio. t/a = total e acertos; rt/ra = reforço; 1, 2 e 3 = fases.
+  est_materias: "id:t nome:t ordem:n ciclo:b nota:t criado_em:t atualizado_em:t",
+  est_assuntos: "id:t id_materia:t ordem:n grupo:t titulo:t revisao:b material:t semana:t nota:t link:t d1:t teo1:t fla1:t rev1:t que1:t t1:n a1:n rt1:n ra1:n d2:t fla2:t que2:t t2:n a2:n rt2:n ra2:n d3:t fla3:t que3:t t3:n a3:n rt3:n ra3:n criado_em:t atualizado_em:t",
+  est_simulados: "id:t nome:t data:t itens:t redacao:n criado_em:t atualizado_em:t",
+  est_semanas: "id:t inicio:t marcas:t criado_em:t atualizado_em:t"
+};
+const VERSAO_ABAS = "2";   // aumente ao acrescentar aba ou coluna em ABAS ou ABAS_ESTUDOS
+const TODAS = Object.assign({}, ABAS, ABAS_ESTUDOS), COLUNAS = Object.keys(TODAS).reduce((o, k) => { o[k] = TODAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
 
 // ------------------------------------------------------------------ instalação e menu da planilha
 /** Cria as abas e a chave de acesso. Pode rodar de novo: não apaga nada e não troca a chave. */
@@ -75,6 +86,21 @@ function novaChave_() {
   return b.join("").replace(/(.{5})(?=.)/g, "$1-");
 }
 
+/** Cria o que falta (aba ou coluna), uma vez por versão. Assim não é preciso rodar instalar() no computador. Nunca apaga nada. */
+function garantirAbas_(estudos) {
+  // cada banco cuida do seu: um problema na DB_ESTUDOS nunca para o Planner
+  const K = estudos ? "VERSAO_ABAS_ESTUDOS" : "VERSAO_ABAS", p = PropertiesService.getScriptProperties(); if (p.getProperty(K) === VERSAO_ABAS) return;
+  trava_(() => {
+    if (p.getProperty(K) === VERSAO_ABAS) return;
+    Object.keys(estudos ? ABAS_ESTUDOS : ABAS).forEach(nome => {
+      const b = banco_(nome), sh = b.getSheetByName(nome) || b.insertSheet(nome), cab = sh.getLastColumn() ? cab_(sh).filter(String) : [], falta = COLUNAS[nome].map(c => c.nome).filter(c => cab.indexOf(c) < 0); if (!falta.length) return;
+      const n = cab.length + falta.length; if (sh.getMaxColumns() < n) sh.insertColumnsAfter(sh.getMaxColumns(), n - sh.getMaxColumns());
+      sh.getRange(1, cab.length + 1, sh.getMaxRows(), falta.length).setNumberFormat("@"); sh.getRange(1, cab.length + 1, 1, falta.length).setValues([falta]); if (!cab.length) { sh.setFrozenRows(1); sh.getRange(1, 1, 1, n).setFontWeight("bold"); }
+    });
+    p.setProperty(K, VERSAO_ABAS);
+  });
+}
+
 // ------------------------------------------------------------------ App da Web
 /** Abrir o endereço /exec no navegador mostra se está tudo de pé (sem dados e sem a chave). */
 function doGet() {
@@ -87,6 +113,7 @@ function doPost(e) {
     if (!chave) throw erro_("chave", "O Planner ainda não foi instalado. Rode a função instalar.");
     if (req.acao === "entrar") return json_(Object.assign({ ok: true }, entrar_(req)));
     if (normal_(req.chave) !== normal_(chave)) throw erro_("chave", "Chave de acesso errada.");
+    garantirAbas_(false); if (/^est_/.test(String(req.acao)) || /^est_/.test(String(req.tabela || ""))) garantirAbas_(true);
     const f = Object.prototype.hasOwnProperty.call(ACOES, req.acao) ? ACOES[req.acao] : null; if (!f) throw erro_("validacao", "Ação desconhecida.");
     return json_(Object.assign({ ok: true }, f(req)));
   } catch (x) { return json_({ ok: false, codigo: x && x.codigo || "erro_interno", erro: String(x && x.message || x) }); }
@@ -110,6 +137,17 @@ const ACOES = {
     return { hoje: hoje_(), etiquetas: s("etiquetas"), tarefas: s("tarefas"), registros: s("tarefa_registros").filter(r => r.data >= corte), ultimo_dia: PropertiesService.getScriptProperties().getProperty("ULTIMO_DIA") || "", ultimo_dia_trabalho: PropertiesService.getScriptProperties().getProperty("ULTIMO_DIA_TRABALHO") || "" };
   },
   prod_dia: req => { if (!ehData_(req.dia)) throw erro_("validacao", "Dia inválido."); PropertiesService.getScriptProperties().setProperty(req.espaco === "trabalho" ? "ULTIMO_DIA_TRABALHO" : "ULTIMO_DIA", req.dia); return { dia: req.dia }; },
+  /** Estudos: tudo de uma vez, mais o ciclo (que mora no Planner, lado pessoal). */
+  est_carregar: () => { const s = nome => ler_(nome).map(x => x.r); return { hoje: hoje_(), materias: s("est_materias"), assuntos: s("est_assuntos"), simulados: s("est_simulados"), semanas: s("est_semanas"), ciclo: s("tarefas").filter(t => t.tipo === "afazer" && t.repete === "ciclo" && !t.concluida_em && espaco_(t) === "pessoal" && /estud|concurso/.test(semAcento_(t.titulo)))[0] || null }; },
+  /** Traz muitos registros de uma vez. O que já existe (mesmo id) não é tocado. */
+  est_importar: req => trava_(() => {
+    const feito = {}; ["est_materias", "est_assuntos", "est_simulados", "est_semanas"].forEach(tab => {
+      const L = req.dados && req.dados[tab]; if (!Array.isArray(L) || !L.length) return; const tem = {}; ler_(tab).forEach(x => { tem[x.r.id] = 1; });
+      const novos = L.filter(r => /^[\w-]{8,64}$/.test(String(r.id || "")) && !tem[r.id] && (tem[r.id] = 1)).map(r => { const o = {}; COLUNAS[tab].forEach(c => { o[c.nome] = r[c.nome] === undefined ? null : r[c.nome]; }); o.criado_em = o.atualizado_em = agora_(); return o; }); if (!novos.length) { feito[tab] = 0; return; }
+      const sh = aba_(tab), n = sh.getLastRow() + 1; if (n + novos.length - 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), novos.length + 200);
+      const v = novos.map(r => linhaDe_(sh, r)); sh.getRange(n, 1, v.length, v[0].length).setNumberFormat("@").setValues(v); feito[tab] = v.length;
+    }); return { feito: feito };
+  }),
   criar: req => trava_(() => {
     const tab = tabela_(req.tabela), r = Object.assign({}, req.registro), id = String(r.id || ""); if (!/^[\w-]{8,64}$/.test(id)) throw erro_("validacao", "Registro sem identificação.");
     const ja = ler_(tab).find(x => x.r.id === id); if (ja) return { registro: ja.r, repetido: true };   // reenvio da mesma gravação não duplica
@@ -117,7 +155,9 @@ const ACOES = {
   }),
   atualizar: req => trava_(() => {
     const tab = tabela_(req.tabela), x = ler_(tab).find(y => y.r.id === req.id); if (!x) throw erro_("nao_encontrado", "Esse registro não existe mais.");
-    const c = Object.assign({}, req.campos); delete c.id; delete c.criado_em; delete c.espaco; const r = Object.assign({}, x.r, c); regras_(tab, r); r.atualizado_em = agora_(); gravarLinha_(tab, x.linha, r); return { registro: r };
+    const c = Object.assign({}, req.campos); delete c.id; delete c.criado_em; delete c.espaco;
+    if (tab === "est_semanas" && c.marca && typeof c.marca === "object") { let m = {}; try { m = JSON.parse(x.r.marcas || "{}") || {}; } catch (e) { m = {}; } Object.keys(c.marca).forEach(k => { if (c.marca[k]) m[k] = String(c.marca[k]); else delete m[k]; }); c.marcas = JSON.stringify(m); } delete c.marca;   // chega só a mudança
+    const r = Object.assign({}, x.r, c); regras_(tab, r); r.atualizado_em = agora_(); gravarLinha_(tab, x.linha, r); return { registro: r };
   }),
   excluir: req => trava_(() => {
     const tab = tabela_(req.tabela), x = ler_(tab).find(y => y.r.id === req.id); if (!x) throw erro_("nao_encontrado", "Esse registro não existe mais.");
@@ -126,6 +166,7 @@ const ACOES = {
       ler_("tarefas").filter(y => String(y.r.etiquetas).split(";").indexOf(req.id) >= 0).forEach(y => { y.r.etiquetas = y.r.etiquetas.split(";").filter(i => i && i !== req.id).join(";"); gravarLinha_("tarefas", y.linha, y.r); });
       ler_("etiquetas").filter(y => y.r.junto === req.id).forEach(y => { y.r.junto = ""; gravarLinha_("etiquetas", y.linha, y.r); });
     }
+    if (tab === "est_materias") apagar_("est_assuntos", y => y.id_materia === req.id);
     apagar_(tab, y => y.id === req.id); return {};
   }),
   /** Marca um dia. Toques chegam como SOMA (+1) e itens como MUDANÇA, para um aparelho não apagar o que o outro marcou; "envio" repetido não soma de novo. */
@@ -140,10 +181,24 @@ const ACOES = {
     if (envio) r.envios = ja.concat(envio).slice(-20).join(";"); if (x) { r.atualizado_em = agora_(); gravarLinha_("tarefa_registros", x.linha, r); return { registro: r }; } return { registro: gravarNova_("tarefa_registros", r) };
   })
 };
-function tabela_(t) { if (t !== "etiquetas" && t !== "tarefas") throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
+function tabela_(t) { if (["etiquetas", "tarefas", "est_materias", "est_assuntos", "est_simulados", "est_semanas"].indexOf(t) < 0) throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
 
+/** Estudos: confere os dados antes de gravar. */
+function regrasEstudos_(tab, r) {
+  Object.keys(r).forEach(k => { if (typeof r[k] === "string" && r[k].length > 45000) throw erro_("validacao", "Texto grande demais."); });
+  const num = (c, max) => { if (r[c] === "" || r[c] == null) { r[c] = null; return; } const n = Math.round(Number(r[c])); if (isNaN(n) || n < 0 || n > max) throw erro_("validacao", "Número inválido."); r[c] = n; }, obj = (c, v) => { try { const o = JSON.parse(r[c] || v); if (!o || typeof o !== "object") throw 0; } catch (e) { throw erro_("validacao", "Dados inválidos."); } };
+  if (tab === "est_materias") { r.nome = String(r.nome || "").trim(); if (!r.nome) throw erro_("validacao", "Dê um nome para a matéria."); }
+  if (tab === "est_assuntos") {
+    r.titulo = String(r.titulo || "").trim(); if (!r.titulo) throw erro_("validacao", "Dê um nome para o assunto."); if (r.link && !/^https?:\/\//i.test(r.link)) throw erro_("validacao", "O link precisa começar com http:// ou https://.");
+    [["t1", "a1"], ["rt1", "ra1"], ["t2", "a2"], ["rt2", "ra2"], ["t3", "a3"], ["rt3", "ra3"]].forEach(p => { num(p[0], 9999); num(p[1], 9999); if (r[p[0]] != null && r[p[1]] != null && r[p[1]] > r[p[0]]) throw erro_("validacao", "Os acertos não podem passar do total de questões."); });
+    ["d1", "d2", "d3"].forEach(c => { if (r[c] && !ehData_(r[c])) throw erro_("validacao", "Data inválida."); });
+  }
+  if (tab === "est_simulados") { if (r.data && !ehData_(r.data)) throw erro_("validacao", "Data inválida."); obj("itens", "[]"); num("redacao", 1000); }
+  if (tab === "est_semanas") { if (!ehData_(r.inicio)) throw erro_("validacao", "Data inválida."); obj("marcas", "{}"); }
+}
 /** Confere os dados antes de gravar. */
 function regras_(tab, r) {
+  if (/^est_/.test(tab)) return regrasEstudos_(tab, r);
   // Pessoal e Trabalho nunca se ligam: tema de um lado não entra em tarefa (nem em tema) do outro
   r.espaco = espaco_(r); const mesmos = ler_("etiquetas").filter(x => espaco_(x.r) === r.espaco);
   if (tab === "etiquetas" && r.junto && !mesmos.some(x => x.r.id === r.junto)) r.junto = "";
@@ -162,7 +217,8 @@ function regras_(tab, r) {
 // ------------------------------------------------------------------ planilha
 /** Só abre a planilha onde foi instalado (o App da Web não enxerga a planilha "ativa": abre pelo id guardado). */
 let PLAN_ = null; function planilha_() { if (!PLAN_) { const id = PropertiesService.getScriptProperties().getProperty("PLANILHA"); if (!id) throw erro_("sem_aba", "O Planner ainda não foi instalado. Rode a função instalar."); PLAN_ = SpreadsheetApp.openById(id); } return PLAN_; }
-function aba_(nome) { const sh = planilha_().getSheetByName(nome); if (!sh) throw erro_("sem_aba", "A aba " + nome + " não existe. Rode a função instalar."); return sh; }
+let EST_ = null; function banco_(nome) { if (!/^est_/.test(nome)) return planilha_(); if (!EST_) EST_ = SpreadsheetApp.openById(DB_ESTUDOS); return EST_; }   // cada assunto no seu banco
+function aba_(nome) { const sh = banco_(nome).getSheetByName(nome); if (!sh) throw erro_("sem_aba", "A aba " + nome + " não existe. Rode a função instalar."); return sh; }
 function cab_(sh) { return sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(v => String(v).trim()); }
 function ler_(nome) {
   const sh = aba_(nome), n = sh.getLastRow() - 1; if (n < 1) return []; const cab = cab_(sh), cols = COLUNAS[nome].map(c => ({ nome: c.nome, tipo: c.tipo, k: cab.indexOf(c.nome) }));
