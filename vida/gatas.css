@@ -24,7 +24,8 @@
 .oi .ch{animation:cor .9s ease-out both}
 .oi .cor{opacity:1}
 .oi .cor{opacity:1}
-.entra{animation:entra .75s cubic-bezier(.3,1.35,.5,1) both}.ge .entra{animation-delay:.1s}.gf .entra{animation-delay:.2s}
+.entra{animation:entra .75s cubic-bezier(.3,1.35,.5,1) both}.ge .entra{animation-delay:.1s}.gc .entra{animation-delay:.2s}.gf .entra{animation-delay:.3s}
+.leque{animation:lq 4s ease-in-out infinite}.l1{animation-name:lq1}.l3{animation-name:lq3}
 }
 @keyframes resp{50%{transform:scale(1.018,1.028)}}
 @keyframes cab{0%,100%{transform:rotate(-1.500deg)}30%{transform:rotate(2.500deg) translateY(1.500px)}60%{transform:rotate(3deg)}80%{transform:rotate(-3deg) translateY(1px)}}
@@ -46,3 +47,6 @@
 @keyframes pulo{0%{transform:none}18%{transform:scale(1.09,.88)}42%{transform:translateY(-17px) scale(.95,1.07)}66%{transform:scale(1.08,.9)}82%{transform:scale(.98,1.03)}100%{transform:none}}
 @keyframes cor{0%{opacity:0;translate:0 14px;scale:.3}30%{opacity:1;scale:1.15}100%{opacity:0;translate:var(--dx) -46px;rotate:var(--r);scale:.9}}
 @keyframes entra{0%{transform:translateY(210px)}100%{transform:none}}
+@keyframes lq{50%{transform:translateY(-5px)}}
+@keyframes lq1{50%{transform:rotate(-3deg)}}
+@keyframes lq3{50%{transform:rotate(3deg)}}

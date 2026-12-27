@@ -24,12 +24,16 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 |---|---|
 | `vida/` | menu "Vida da Ilania": cada gatinha abre um site, com o nome em cima da cabeça. Abre sem senha porque não tem dado nenhum: nunca mostre dado dela ali |
 | `estudos/` | cronograma do concurso (veio de uma planilha Excel que ela deixou de usar). Resumo, Matérias (1ª, 2ª e 3ª fase), Ciclo e Simulados |
+| `flashcards/` | cartões com repetição, no estilo do Anki. Baralhos (tema e subtema), Criar, Cartões e Progresso |
 | `financas/` | por enquanto só "em manutenção" |
 | `arte/gatinhas.py` | desenha as gatinhas do menu (não é publicado como página) |
 
-- **Visual do menu, escolhido por ela entre três esboços**: gatinhas de pelúcia (sem contorno, cabeça grande encaixada no corpo) trabalhando na mesma mesa, com fundo branco de bolinhas. Cada uma tem um nome curto em cima ("Planner", "Estudos", "Finanças"). O movimento está em `vida/gatas.css`; para mudar um desenho ou criar outra gatinha, edite `arte/gatinhas.py` e rode na raiz `python3 arte/gatinhas.py`. Não edite os SVG à mão. Mudança grande de desenho: mostre esboços antes e deixe ela escolher.
-- **Gatinha no topo** (aprovado por ela: só as gatinhas, sem mudar fundo nem cores): a secretária no cartão da data do Planner e a estudante no aviso da matéria da vez. `gata.js` coloca e faz reagir, `gata.css` posiciona, `gata-desenho.js` é gerado por `arte/gatinhas.py`.
-- `comum.css` é a base visual dos três; o Planner usa `estilo.css`. Mesma entrada, cadeado, olho e fila de gravação do Planner (`api.js`, `fila.js`).
+- **Visual do menu, escolhido por ela entre três esboços**: gatinhas de pelúcia (sem contorno, cabeça grande encaixada no corpo) trabalhando na mesma mesa, com fundo branco de bolinhas. Cada uma tem um nome curto em cima ("Planner", "Estudos", "Flashcards", "Finanças"). O movimento está em `vida/gatas.css`; para mudar um desenho ou criar outra gatinha, edite `arte/gatinhas.py` e rode na raiz `python3 arte/gatinhas.py`. Não edite os SVG à mão. Mudança grande de desenho: mostre esboços antes e deixe ela escolher.
+- **Gatinha no topo** (aprovado por ela: só as gatinhas, sem mudar fundo nem cores): a secretária no cartão da data do Planner a estudante no aviso da matéria da vez e a siamesa nos Flashcards. `gata.js` coloca e faz reagir, `gata.css` posiciona, `gata-desenho.js` é gerado por `arte/gatinhas.py`.
+- **Flashcards segue exatamente as regras de fábrica do Anki** (pedido da dona; conta clássica, sem FSRS). Tudo está em `flashcards/regras.js` (funções puras, texto nosso: o código do Anki é AGPL, não copiar). Mexeu ali, rode `pip install anki` e `python3 teste/regras_anki.py`: ele compara botão por botão com o motor oficial e precisa dar **0 diferentes**. Quatro botões, dia vira às 4h, 20 novas e 200 revisões por dia, limite do tema por cima dos subtemas, dias mais vazios preferidos.
+  - Dados na planilha `DB_FLASHCARDS` (abas `fla_...`, em `ABAS_FLASHCARDS`). O site calcula e manda resposta + novo estado (`fla_responder`); desfazer marca `desfeita`, nunca apaga. `fla_respostas` cresce sempre: ler só as últimas linhas (`ler_(nome, ultimas)`).
+  - Visual da opção 2 dos esboços (pilhas coloridas). As cartas dela não entram neste repositório.
+- `comum.css` é a base visual dos quatro; o Planner usa `estilo.css`. Mesma entrada, cadeado, olho e fila de gravação do Planner (`api.js`, `fila.js`).
 - **Um banco de dados por assunto** (pedido da dona). Estudos fica na planilha `DB_ESTUDOS` (abas `est_...`, em `ABAS_ESTUDOS`), nunca na `DB_PLANNER`. `banco_(nome)` escolhe a planilha. Site novo com dados = planilha `DB_...` nova na pasta Site Pessoal.
 - Um problema na `DB_ESTUDOS` não pode parar o Planner: `garantirAbas_` cuida de cada banco separado.
 - **O ciclo existe uma vez só**: é o afazer do Planner (lado Pessoal) com `repete = "ciclo"` e "estudos" no título. O site de Estudos lê e anda essa mesma fila; ao concluir, marca a semana em `est_semanas`. Os nomes das matérias precisam ser iguais nos dois.
@@ -62,7 +66,7 @@ Cadeado (`travar`): classe `travada` no `<html>`, aplicada em `tema.js` antes de
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py` e `python3 teste/estudos.py`, e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/estudos.py` e `python3 teste/flashcards.py`, e enviar para a `main`.
 - **Codigo.gs**: editar aqui, testar e enviar para a `main`; o Actions publica na mesma implantação. **Não editar no editor do Apps Script.**
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
 

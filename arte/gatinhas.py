@@ -7,7 +7,7 @@ def uid(): n[0]+=1; return f'i{n[0]}'
 def an(c,x,y,g,ex=""): return f'<g class="{c}" style="transform-origin:{x}px {y}px;{ex}">{g}</g>'
 def tr(t,g): return f'<g transform="{t}">{g}</g>'
 E='#453a4d'
-COR={'calico':dict(f='#fffdfb',l='#8b7480',d='#f6b877',d2='#9a8e9c',o='#ffc2d0',s='#e9dfe6',t='#f6b877'),
+COR={'siames':dict(f='#fff4e6',l='#84695f',d='#a5877c',d2='#a5877c',o='#f3b3bf',s='#ecd6c0',t='#a5877c'),'calico':dict(f='#fffdfb',l='#8b7480',d='#f6b877',d2='#9a8e9c',o='#ffc2d0',s='#e9dfe6',t='#f6b877'),
      'laranja':dict(f='#ffd3a1',l='#a86f42',d='#f4a65f',d2='#f4a65f',o='#ffb7ae',s='#f0b57c',t='#ffd3a1'),
      'cinza':dict(f='#ccd4e4',l='#66708c',d='#a3aec7',d2='#a3aec7',o='#ffc2d0',s='#a9b4cb',t='#ccd4e4')}
 # estilo: w = contorno (0 = sem), k = cor do contorno
@@ -24,12 +24,13 @@ def cabeca(cor,st,tipo='aberto',rosto='',topo='',lendo=False):
     p=COR[cor]; c=ct(cor,st); u=uid(); base=p['f']
     if st=='B': base=f'url(#{u}g)'
     orl='M-72-10C-82-54-78-84-66-87C-52-90-30-68-16-52Z'; inn='M-63-32C-68-56-66-70-61-72C-53-73-41-60-33-52Z'
-    cl=p['f'] if cor!='calico' else p['d2']; cr=p['f'] if cor!='calico' else p['d']
+    cl={'calico':p['d2'],'siames':p['d']}.get(cor,p['f']); cr={'calico':p['d'],'siames':p['d']}.get(cor,p['f'])
     g=f'<defs><clipPath id="{u}"><path d="{HEAD}"/></clipPath><radialGradient id="{u}g" cx=".42" cy=".3" r=".8"><stop offset=".45" stop-color="{p["f"]}"/><stop offset="1" stop-color="{p["s"]}"/></radialGradient></defs>'
     g+=an('oe',-46,-40,f'<path d="{orl}" fill="{cl}" {c}/><path d="{inn}" fill="{p["o"]}"/>')
     g+=f'<g transform="scale(-1 1)">{an("od",-46,-40,f"""<path d="{orl}" fill="{cr}" {c}/><path d="{inn}" fill="{p["o"]}"/>""")}</g>'
     g+=f'<path d="{HEAD}" fill="{base}"/><g clip-path="url(#{u})">'
     if cor=='calico': g+=f'<path d="M14-64C16-30 44-8 90-6V-70Z" fill="{p["d"]}"/><path d="M-34-64C-34-40-54-22-90-20V-70Z" fill="{p["d2"]}"/>'
+    elif cor=='siames': g+=f'<ellipse cy="36" rx="50" ry="34" fill="{p["d"]}" opacity=".38"/>'
     else: g+=f'<path d="M0-64v24M-19-62l4 18M19-62l-4 18M-88 2l18 2M-86 22l15-3M88 2l-18 2M86 22l-15-3" stroke="{p["d"]}" stroke-width="8" fill="none"/>'
     if cor=='cinza': g+='<ellipse cy="40" rx="33" ry="25" fill="#fff" opacity=".85"/>'
     if st=='B': g+=f'<ellipse cx="0" cy="66" rx="70" ry="14" fill="{p["s"]}" opacity=".55"/>'
@@ -58,8 +59,8 @@ SOM='<ellipse class="som" cx="150" cy="311" rx="78" ry="10" fill="#24557f" opaci
 
 # ---------- 2. pelúcia: sem contorno, trabalhando na mesinha
 def B(quem,mesinha=True):
-    st='B'; cor={'p':'calico','e':'laranja','f':'cinza'}[quem]; p=COR[cor]
-    z,zs={'p':('#7fb9ee','#5d9bd6'),'e':('#ff9db9','#ea7c9d'),'f':('#6cc39a','#4aa67b')}[quem]
+    st='B'; cor={'p':'calico','e':'laranja','f':'cinza','c':'siames'}[quem]; p=COR[cor]
+    z,zs={'p':('#7fb9ee','#5d9bd6'),'e':('#ff9db9','#ea7c9d'),'f':('#6cc39a','#4aa67b'),'c':('#a99be8','#8b7bd6')}[quem]
     CORPO='M84 262C80 206 110 170 150 170S220 206 216 262Z'; mesa='<rect x="-400" y="254" width="1100" height="22" fill="#e2b184"/><rect x="-400" y="254" width="1100" height="6" fill="#f3cda6"/><rect x="-400" y="276" width="1100" height="70" fill="#c9925f"/><rect x="-400" y="276" width="1100" height="7" fill="#b17c4b" opacity=".6"/>'
     corpo=an('resp',150,262,f'<path d="{CORPO}" fill="{z}"/><path d="M106 192Q150 226 194 192 178 172 150 172T106 192Z" fill="{zs}" opacity=".55"/>')
     def H(i=0,**k): return an('cab '+('olhabaixo' if i else ''),150,176,tr('translate(150 124) scale(.98)',cabeca(cor,st,**k)))
@@ -79,10 +80,15 @@ def B(quem,mesinha=True):
         fr='<g transform="translate(456 0) scale(-1 1)">'+porco(228,226,.88,st)+'</g>'+f'<g transform="translate(118 262) skewX(-8)"><rect x="-30" y="-16" width="60" height="22" rx="5" fill="#56718f"/><rect x="-25" y="-13" width="50" height="6" rx="2" fill="#d6f3e4"/><path d="M-22-2h4M-12-2h4M-2-2h4M8-2h4M18-2h4" stroke="#fff" stroke-width="4"/></g>'+braco('M90 230Q90 248 104 252',z,zs,st,28)+an('batuca',104,252,mao(cor,st,106,252,15))
         fr+=moeda(226,150,14,st,'cai')+an('solta',206,226,braco('M206 226Q226 212 224 186',z,zs,st,28)+mao(cor,st,224,180,15))
         cab=H(0,topo=viseira(st))
+    if quem=='c':
+        ct=lambda x,y,g,c,t,k='':an('leque '+k,150,300,f'<g transform="translate({x} {y}) rotate({g})"><rect x="-27" y="-38" width="54" height="74" rx="9" fill="{c}"/><rect x="-21" y="-32" width="42" height="62" rx="6" fill="#fff"/>{t}</g>')
+        tras='<g transform="translate(40 254)"><rect x="-24" y="-12" width="48" height="12" rx="4" fill="#7fb9ee"/><rect x="-21" y="-24" width="48" height="12" rx="4" fill="#ff9db9"/><rect x="-25" y="-36" width="48" height="12" rx="4" fill="#ffd15c"/></g><g transform="translate(258 254)"><rect x="-22" y="-44" width="44" height="44" rx="8" fill="#6cc39a"/><path d="M-9-24l7 7 13-14" fill="none" stroke="#fff" stroke-width="6"/></g>'
+        fr=ct(112,236,-18,'#ff9db9',patinha(0,0,1,'#ffc2d0'),'l1')+ct(188,236,18,'#7fb9ee',patinha(0,0,1,'#bcdcf6'),'l3')+ct(150,226,0,'#8b7bd6','<path d="M-9-10q0-11 9-11t9 9q0 6-9 11v5" fill="none" stroke="#8b7bd6" stroke-width="6"/><circle cy="15" r="4" fill="#8b7bd6"/>','l2')+mao(cor,st,112,262,16)+mao(cor,st,188,262,16)
+        cab=H(0,topo=laco(48,-50,'#ff9db9','#ef6f93',.95,st))
     gato=an('entra',150,262,an('pulinho',150,262,corpo+cab))
     return '<ellipse class="bola" cx="150" cy="172" rx="138" ry="124"/>'*mesinha+(tras if mesinha else '')+gato+(mesa if mesinha else '')+fr
 
-MENU=[('p','Planner','../',''),('e','Estudos','../estudos/',''),('f','Finanças','../financas/','em manutenção')]
+MENU=[('p','Planner','../',''),('e','Estudos','../estudos/',''),('c','Flashcards','../flashcards/',''),('f','Finanças','../financas/','em manutenção')]
 if __name__=='__main__':
     css=open('vida/gatas.css').read()
     h=''.join(f'\n      <a class="g g{k}" href="{u}"><b>{nm}</b>{cena(B(k),"").replace(chr(32)+"role=\"img\" aria-label=\"\"",chr(32)+"aria-hidden=\"true\"").replace("0 0 300 330","0 18 300 288")}{f"<small>{x}</small>" if x else ""}</a>' for k,nm,u,x in MENU)
@@ -91,6 +97,6 @@ if __name__=='__main__':
     for q,arq,cx in(('e','estudante','44 18 212 258'),('f','financas','0 18 300 288')):
         g=cena(B(q,q=='f'),'').replace('role="img" aria-label=""','xmlns="http://www.w3.org/2000/svg"').replace('0 0 300 330',cx).replace('<ellipse class="bola"','<ellipse fill="#c5ecd8" class="bola"')
         open(f'vida/gata-{arq}.svg','w').write(g.replace('<g stroke-linejoin','<style>'+re.sub(r'/\*.*?\*/|\n','',css,flags=re.S)+'</style><g stroke-linejoin',1))
-    # as que ficam no topo do Planner e dos Estudos (gata.js coloca no lugar e faz reagir); a xícara sai para não tapar o texto
-    import json; topo={q:cena(B(q,False),'').replace(' role="img" aria-label=""',' aria-hidden="true"').replace('0 0 300 330','44 18 212 258').replace('<g transform="translate(38 240)">','<g transform="translate(38 240)" display="none">') for q in 'pe'}
+    # as que ficam no topo do Planner, dos Estudos e dos Flashcards (gata.js coloca no lugar e faz reagir); a xícara sai para não tapar o texto
+    import json; topo={q:cena(B(q,False),'').replace(' role="img" aria-label=""',' aria-hidden="true"').replace('0 0 300 330','44 18 212 258').replace('<g transform="translate(38 240)">','<g transform="translate(38 240)" display="none">') for q in 'pec'}
     open('gata-desenho.js','w').write('// Gerado por arte/gatinhas.py. Não editar à mão.\nwindow.GATAS = '+json.dumps(topo,ensure_ascii=False)+';\n')
