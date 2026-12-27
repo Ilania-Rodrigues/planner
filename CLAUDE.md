@@ -26,10 +26,13 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 | `arte/gatinhas.py` | desenha as gatinhas do menu (não é publicado como página) |
 
 - **Visual do menu, escolhido por ela entre três esboços**: gatinhas de pelúcia (sem contorno, cabeça grande encaixada no corpo) trabalhando na mesma mesa, com fundo branco de bolinhas. Cada uma tem um nome curto em cima ("Planner", "Estudos", "Finanças"). O movimento está em `vida/gatas.css`; para mudar um desenho ou criar outra gatinha, edite `arte/gatinhas.py` e rode na raiz `python3 arte/gatinhas.py`. Não edite os SVG à mão. Mudança grande de desenho: mostre esboços antes e deixe ela escolher.
+- **Gatinha no topo** (aprovado por ela: só as gatinhas, sem mudar fundo nem cores): a secretária no cartão da data do Planner e a estudante no aviso da matéria da vez. `gata.js` coloca e faz reagir, `gata.css` posiciona, `gata-desenho.js` é gerado por `arte/gatinhas.py`.
 - `comum.css` é a base visual dos três; o Planner usa `estilo.css`. Mesma entrada, cadeado, olho e fila de gravação do Planner (`api.js`, `fila.js`).
 - **Um banco de dados por assunto** (pedido da dona). Estudos fica na planilha `DB_ESTUDOS` (abas `est_...`, em `ABAS_ESTUDOS`), nunca na `DB_PLANNER`. `banco_(nome)` escolhe a planilha. Site novo com dados = planilha `DB_...` nova na pasta Site Pessoal.
 - Um problema na `DB_ESTUDOS` não pode parar o Planner: `garantirAbas_` cuida de cada banco separado.
 - **O ciclo existe uma vez só**: é o afazer do Planner (lado Pessoal) com `repete = "ciclo"` e "estudos" no título. O site de Estudos lê e anda essa mesma fila; ao concluir, marca a semana em `est_semanas`. Os nomes das matérias precisam ser iguais nos dois.
+  - **Os dois sites conversam sempre** (pedido da dona: a vez no card tem que ser a vez nos Estudos, e vice-versa). Cada gravação também atualiza a cópia do outro site no aparelho (`espelharCiclo` em `app.js`, `espelhar` em `estudos.js`), então a troca aparece na hora, até sem internet. Concluir pelo Planner marca a semana dos Estudos no servidor (`semanaDoCiclo_`, com erro sempre engolido).
+  - Matéria nova nos Estudos pode entrar no fim da fila (caixinha marcada); renomear lá muda também no card. Etapa criada no card sem matéria igual ganha o botão "Criar matéria". Renomear no card não muda a matéria.
 - Marcas são `ok`, `na` (não precisa) ou vazio. `t`/`a` = total e acertos, `rt`/`ra` = reforço, número = fase. O 15 (30 e 40 nas outras fases) é só meta: se ela escreve os acertos sem o total, entra a meta, e ela pode trocar. Revisão cumulativa não conta no edital. Redação: mínimo 70, nota de 0 a 100.
 - **Os dados de estudo dela nunca entram neste repositório** (é público). `teste/estudos.py` usa dados inventados.
 

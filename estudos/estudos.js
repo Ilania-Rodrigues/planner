@@ -18,7 +18,9 @@
   const soma = L => { let a = 0, t = 0; L.forEach(x => PARES.forEach(([ct, ca]) => { if (x[ca] != null && x[ct]) { a += x[ca]; t += x[ct]; } })); return { a, t, p: pct(a, t) }; };
   const edital = L => { const T = L.filter(x => !x.revisao), f = T.filter(x => x.teo1 === "ok").length; return { f, n: T.length, p: pct(f, T.length) }; };
   const TAB = { est_materias: "materias", est_assuntos: "assuntos", est_simulados: "simulados", est_semanas: "semanas", tarefas: "ciclo" };
-  const cache = () => guardar("estudos_cache", { D: S.D });
+  const cache = () => { guardar("estudos_cache", { D: S.D }); espelhar(); };
+  /** O ciclo é o mesmo card do Planner: a cópia de lá (neste aparelho) muda junto, na hora. */
+  function espelhar() { const c = S.D?.ciclo, p = c && ler("planner_cache", null), t = p?.D?.tarefas?.find(x => x.id === c.id); if (!t || (t.checklist === c.checklist && (Number(t.meta) || 0) === (Number(c.meta) || 0))) return; t.checklist = c.checklist; t.meta = c.meta; guardar("planner_cache", p); }
   function gravar(acao, dados, ate) { S.v++; cache(); return FILA.add(acao, dados, ate); }
   const criar = (tabela, r) => { r = { id: uuid(), ...r }; S.D[TAB[tabela]].push(r); gravar("criar", { tabela, registro: { ...r } }); return r; };
   const mudar = (tabela, x, campos) => { Object.assign(x, campos); gravar("atualizar", { tabela, id: x.id, campos }); };
@@ -60,7 +62,7 @@
   function marcarSem(i, m, v) { const s = semana(i) || criar("est_semanas", { id: "sem-" + i, inicio: i, marcas: "{}" }), M = json(s.marcas, {}); if (v) M[m] = v; else delete M[m]; s.marcas = JSON.stringify(M); gravar("atualizar", { tabela: "est_semanas", id: s.id, campos: { marca: { [m]: v } } }); }
   const cartaoVez = () => {
     const v = S.D.ciclo && vez(); if (!v?.agora) return `<section class="bloco vez"><div><small>Ciclo</small><h2>Nenhum ciclo aberto</h2><p>Crie um afazer do tipo ciclo no Planner, com “estudos” no título, e ele aparece aqui.</p></div></section>`; const m = matNome(v.agora.t);
-    return `<section class="bloco vez"><img src="../vida/gata-estudante.svg" alt="" width="212" height="258"><div><small>Agora é a vez de</small><h2 class="seg">${esc(v.agora.t)}</h2><p class="seg">Depois: ${esc(v.depois.t)}</p></div><div class="vb"><button type="button" class="btn" data-andar>${TIC} Concluí</button><button type="button" class="btn ghost" data-pular>Pular</button>${m ? `<button type="button" class="btn ghost" data-mat="${m.id}">Abrir matéria</button>` : ""}</div></section>`;
+    return `<section class="bloco vez"><img src="../vida/gata-estudante.svg" alt="" width="212" height="258"><div><small>Agora é a vez de</small><h2 class="seg">${esc(v.agora.t)}</h2><p class="seg">Depois: ${esc(v.depois.t)}</p></div><div class="vb"><button type="button" class="btn" data-andar>${TIC} Concluí</button><button type="button" class="btn ghost" data-pular>Pular</button>${m ? `<button type="button" class="btn ghost" data-mat="${m.id}">Abrir matéria</button>` : `<button type="button" class="btn ghost" data-criamat>Criar matéria</button>`}</div></section>`;
   };
 
   // ------------------------------------------------------------------ telas
@@ -115,9 +117,11 @@
       if (a) mudar("est_assuntos", a, c); else criar("est_assuntos", { id_materia: S.mat, ...c });
     }, () => apagar("est_assuntos", id), "Toque de novo para apagar");
   }
-  function edMateria(id) {
-    const m = id ? mat(id) : null; abre(`${topoJ(m ? "Editar matéria" : "Nova matéria")}${cpo("Nome", `<input name="nome" required maxlength="80" value="${esc(m?.nome)}">`)}${cpo("Anotação", `<textarea name="nota" rows="2" maxlength="4000">${esc(m?.nota)}</textarea>`)}<label class="ck"><input type="checkbox" name="ciclo" ${!m || m.ciclo ? "checked" : ""}> Aparece no quadro de semanas</label>${pe(m, "Apagar matéria")}`, F => {
+  function edMateria(id, nomeNovo = "") {
+    const m = id ? mat(id) : null, naFila = n => fila().some(i => sem(i.t) === sem(n)), ja = S.D.ciclo && naFila(m ? m.nome : nomeNovo); abre(`${topoJ(m ? "Editar matéria" : "Nova matéria")}${cpo("Nome", `<input name="nome" required maxlength="80" value="${esc(m ? m.nome : nomeNovo)}">`)}${cpo("Anotação", `<textarea name="nota" rows="2" maxlength="4000">${esc(m?.nota)}</textarea>`)}${!S.D.ciclo ? "" : ja ? `<p class="mut">Já está na fila do ciclo. Se mudar o nome, muda também no card do Planner.</p>` : `<label class="ck"><input type="checkbox" name="fila" ${m ? "" : "checked"}> Colocar no fim da fila do ciclo (aparece no card do Planner)</label><br>`}<label class="ck"><input type="checkbox" name="ciclo" ${!m || m.ciclo ? "checked" : ""}> Aparece no quadro de semanas</label>${pe(m, "Apagar matéria")}`, F => {
       const nome = F.nome.trim(); if (!nome) return "Dê um nome para a matéria."; if (S.D.materias.some(x => x.id !== id && sem(x.nome) === sem(nome))) return "Já existe uma matéria com esse nome."; const c = { nome, nota: F.nota.trim(), ciclo: !!F.ciclo };
+      const cic = S.D.ciclo; if (cic && m && nome !== m.nome && naFila(m.nome)) mudar("tarefas", cic, { checklist: JSON.stringify(fila().map(i => sem(i.t) === sem(m.nome) ? { ...i, t: nome } : i)) });
+      if (cic && F.fila && !naFila(nome)) mudar("tarefas", cic, { checklist: JSON.stringify([...fila(), { id: uuid().slice(0, 8), t: nome, f: false }]) });
       if (m) mudar("est_materias", m, c); else { S.mat = criar("est_materias", { ...c, ordem: Math.max(0, ...S.D.materias.map(x => x.ordem)) + 1 }).id; }
     }, () => apagar("est_materias", id), `Apagar com ${m ? doMat(id).length : 0} assuntos? Toque de novo`);
   }
@@ -141,7 +145,7 @@
     if (x = q("[data-fase]")) { S.fase = Number(x.dataset.fase); guardar("estudos_fase", S.fase); return pintar(); }
     if (x = q("[data-mk]")) { const [id, c] = x.dataset.mk.split("|"), a = ass(id); navigator.vibrate?.(12); mudar("est_assuntos", a, { [c]: a[c] === "ok" ? "" : "ok" }); const n = MARCAS[S.fase].find(y => y[0] === c); x.outerHTML = chip(a, n); $(`[data-mk="${id}|${c}"]`)?.focus({ preventScroll: true }); return parcial(a); }
     if (x = q("[data-dt]")) { const a = ass(x.dataset.dt), c = "d" + S.fase, i = document.createElement("input"); i.type = "date"; i.className = "dt"; i.value = a[c] || hoje(); i.setAttribute("aria-label", "Data"); let foi = false; const fim = salva => { if (foi) return; foi = true; if (salva && i.value !== (a[c] || "")) mudar("est_assuntos", a, { [c]: i.value }); const el = document.getElementById("a-" + a.id); if (el) el.outerHTML = linha(a); }; i.onchange = () => { if (!foi && (!i.value || i.value >= "2000") && i.value !== (a[c] || "")) mudar("est_assuntos", a, { [c]: i.value }); }; i.onblur = () => fim(!i.value || i.value >= "2000"); i.onkeydown = ev => { if (ev.key === "Enter") fim(true); if (ev.key === "Escape") fim(false); }; x.replaceWith(i); i.focus(); try { i.showPicker(); } catch (er) { /* ok */ } return; }
-    if (x = q("[data-ed]")) return edAssunto(x.dataset.ed); if (q("[data-novo]")) return edAssunto(); if (x = q("[data-edmat]")) return edMateria(x.dataset.edmat); if (q("[data-novamat]")) return edMateria(); if (x = q("[data-edsim]")) return edSimulado(x.dataset.edsim); if (q("[data-novosim]")) return edSimulado();
+    if (x = q("[data-ed]")) return edAssunto(x.dataset.ed); if (q("[data-novo]")) return edAssunto(); if (x = q("[data-edmat]")) return edMateria(x.dataset.edmat); if (q("[data-novamat]")) return edMateria(); if (q("[data-criamat]")) return edMateria("", vez().agora.t); if (x = q("[data-edsim]")) return edSimulado(x.dataset.edsim); if (q("[data-novosim]")) return edSimulado();
     if (x = q("[data-cz]")) { const [i, m] = x.dataset.cz.split("|"); navigator.vibrate?.(12); marcarSem(i, m, marcaSem(i, m) === "ok" ? "" : "ok"); pintar(); $(`[data-cz="${i}|${m}"]`)?.focus({ preventScroll: true }); return; }
     if (x = q("[data-sair]")) { const n = FILA.n(); return certeza(x, n ? "Ainda há mudança sem salvar. Sair mesmo assim?" : "Toque de novo para sair", () => { FILA.limpar(); API.guardarChave(""); saiu(true); }); }
   });
@@ -167,7 +171,7 @@
     if (travada()) { if (!e.target.closest?.("#trava") && e.key !== "Tab") { e.preventDefault(); e.stopImmediatePropagation(); $("#iTrava").focus(); } return; }
     if (ev !== "click" || !H.classList.contains("nevoa") || !matchMedia("(hover: none)").matches) return; const c = e.target.closest?.(".as,.li,.li2,.vez,.fl li,.gs .bloco,.sel,.sw"); if (!c || c.classList.contains("vendo")) return; e.preventDefault(); e.stopImmediatePropagation(); $$(".vendo").forEach(x => x.classList.remove("vendo")); c.classList.add("vendo"); clearTimeout(vT); vT = setTimeout(() => c.classList.remove("vendo"), 6000);
   }, true));
-  window.addEventListener("storage", e => { if (e.key === "planner_trava") { H.classList.toggle("travada", e.newValue === "1"); } if (e.key === "planner_nevoa") nevoa(e.newValue === "1"); if (e.key === "planner_chave" || e.key === null) { if (!API.configurada()) { if (S.D) { S.D = null; S.v++; } entrada(); } else if (document.body.classList.contains("fora")) abrir(); } if (e.key === "estudos_cache" && e.newValue && S.D && !ocupada()) { S.D = json(e.newValue, {}).D || S.D; pintar(); } });
+  window.addEventListener("storage", e => { if (e.key === "planner_trava") { H.classList.toggle("travada", e.newValue === "1"); } if (e.key === "planner_nevoa") nevoa(e.newValue === "1"); if (e.key === "planner_chave" || e.key === null) { if (!API.configurada()) { if (S.D) { S.D = null; S.v++; } entrada(); } else if (document.body.classList.contains("fora")) abrir(); } if (e.key === "estudos_cache" && e.newValue && S.D) { S.v++; S.quer = true; if (!ocupada()) { S.D = json(e.newValue, {}).D || S.D; pintar(); } } });
   function tique() { const t = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date()); if ($("#relogio").textContent !== t) { $("#relogio").textContent = t; $("#travaHora").textContent = t; } }
   function abrir() { document.body.classList.remove("fora"); const c = ler("estudos_cache", null); if (c?.D?.materias) { S.D = c.D; pintar(); } else $("#app").innerHTML = '<p class="esp">Abrindo os seus estudos…</p>'; carregar(); }
   nevoa(H.classList.contains("nevoa")); tique(); setInterval(tique, 1000); if (travada()) $("#iTrava").focus(); API.configurada() ? abrir() : entrada();

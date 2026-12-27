@@ -1,5 +1,5 @@
 # Gatinhas do menu, estilo pelúcia (sem contorno). Desenhos originais, em SVG, com o movimento no CSS (vida/gatas.css).
-# Rodar na raiz do projeto: python3 arte/gatinhas.py  -> atualiza vida/index.html, vida/gata-estudante.svg e vida/gata-financas.svg
+# Rodar na raiz do projeto: python3 arte/gatinhas.py  -> atualiza vida/index.html, vida/gata-estudante.svg, vida/gata-financas.svg e gata-desenho.js
 # Gatinha nova: um "if quem" em B(), a cor em COR e uma linha em MENU.
 import re
 n=[0]
@@ -91,3 +91,6 @@ if __name__=='__main__':
     for q,arq,cx in(('e','estudante','44 18 212 258'),('f','financas','0 18 300 288')):
         g=cena(B(q,q=='f'),'').replace('role="img" aria-label=""','xmlns="http://www.w3.org/2000/svg"').replace('0 0 300 330',cx).replace('<ellipse class="bola"','<ellipse fill="#c5ecd8" class="bola"')
         open(f'vida/gata-{arq}.svg','w').write(g.replace('<g stroke-linejoin','<style>'+re.sub(r'/\*.*?\*/|\n','',css,flags=re.S)+'</style><g stroke-linejoin',1))
+    # as que ficam no topo do Planner e dos Estudos (gata.js coloca no lugar e faz reagir); a xícara sai para não tapar o texto
+    import json; topo={q:cena(B(q,False),'').replace(' role="img" aria-label=""',' aria-hidden="true"').replace('0 0 300 330','44 18 212 258').replace('<g transform="translate(38 240)">','<g transform="translate(38 240)" display="none">') for q in 'pe'}
+    open('gata-desenho.js','w').write('// Gerado por arte/gatinhas.py. Não editar à mão.\nwindow.GATAS = '+json.dumps(topo,ensure_ascii=False)+';\n')

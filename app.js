@@ -57,7 +57,9 @@
   const linksDe = t => { const a = json(t.links || "[]", []); return Array.isArray(a) ? a.filter(l => l && /^https?:\/\//i.test(l.u)) : []; };
   const itensFeitosEm = (t, d) => new Set(json(regDia(t, d)?.itens || "[]", [])), comExc = (v, d) => [...new Set([...String(v || "").split(";").filter(Boolean), d])].sort().join(";");
   const itensFeitos = t => t.tipo === "diaria" ? new Set(json(regDia(t, S.hoje)?.itens || "[]", [])) : new Set(lista(t).filter(i => i.f).map(i => i.id));
-  const FILA = window.FilaProd, salvarCache = () => { if (!S.apres) guardar("planner_cache", { em: Date.now(), D: juntar(S.B) }); };
+  const FILA = window.FilaProd, salvarCache = () => { if (S.apres) return; const D = juntar(S.B); guardar("planner_cache", { em: Date.now(), D }); espelharCiclo(D.tarefas); };
+  /** O card do ciclo é o mesmo no site de Estudos: a cópia de lá (neste aparelho) muda junto, na hora. */
+  function espelharCiclo(L) { const e = ler("estudos_cache", null), c = e?.D?.ciclo; if (!c) return; const t = L.find(x => x.id === c.id), novo = t && !t.concluida_em && t.repete === "ciclo" ? { ...c, ...t } : null; if (JSON.stringify(novo) === JSON.stringify(c)) return; e.D.ciclo = novo; guardar("estudos_cache", e); }
   let sincT = 0;
   async function sincronizar(silencio) {
     if (S.apres || !API.configurada()) return; const ss = S.sess; if (FILA.n()) { S.quer = true; FILA.enviar(); if (S.D) return; } const v = ++sincT;   // primeiro sai o que está pendente
@@ -415,7 +417,7 @@
   setInterval(() => fresco(90), 30000); document.addEventListener("visibilitychange", () => fresco(15)); window.addEventListener("focus", () => fresco(15));
   // outra aba deste navegador mudou algo: usa o que ela guardou
   window.addEventListener("storage", e => { if (S.apres || (e.key !== "planner_chave" && e.key !== null)) return; if (!API.configurada()) entrada(); else if (document.body.classList.contains("entrada")) carregar(); });   // saiu ou entrou em outra aba
-  window.addEventListener("storage", e => { if (e.key !== "planner_cache" || !API.configurada() || S.apres || !e.newValue) return; const c = json(e.newValue, null); if (c?.D?.tarefas) { abrirDados(c.D); pintar(); } });
+  window.addEventListener("storage", e => { if (e.key !== "planner_cache" || !API.configurada() || S.apres || !e.newValue) return; const c = json(e.newValue, null); if (c?.D?.tarefas) { sincT++; abrirDados(c.D); pintar(); } });
 
   // ------------------------------------------------------------------ apresentação: exemplos de uma pessoa fictícia
   function exemplo() {
