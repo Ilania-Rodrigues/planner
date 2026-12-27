@@ -3492,3 +3492,7 @@ html.nevoa :is(.pt,.av,#nav a.tem-ini):is(.vendo,:focus-visible,:has(:focus-visi
 
 /* passagem suave entre os sites */
 @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+
+/* lista e links no editor: campo com o botão + ao lado */
+.modal-box .pe-soma{display:flex;gap:8px;align-items:center}.modal-box .pe-soma input{flex:1;min-width:0}
+.pe-soma button{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:14px;background:color-mix(in srgb,var(--brand) 20%,var(--card));color:var(--ink);cursor:pointer;padding:0}.pe-soma button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}.pe-soma button:active{transform:scale(.94)}
