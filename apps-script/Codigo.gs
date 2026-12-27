@@ -266,7 +266,7 @@ function importar_(tabs, dados) {
       const L = dados && dados[tab]; if (!Array.isArray(L) || !L.length) return; const tem = {}; ler_(tab).forEach(x => { tem[x.r.id] = 1; });
       const novos = L.filter(r => /^[\w-]{8,64}$/.test(String(r.id || "")) && !tem[r.id] && (tem[r.id] = 1)).map(r => { const o = {}; COLUNAS[tab].forEach(c => { o[c.nome] = r[c.nome] === undefined ? null : r[c.nome]; }); if (tab === "fla_cartas" || tab === "fla_imagens") regras_(tab, o); if (tab === "fla_baralhos" && !o.id_pai) o.id_pai = ""; o.criado_em = o.atualizado_em = agora_(); return o; }); if (!novos.length) { feito[tab] = 0; return; }
       const sh = aba_(tab), n = sh.getLastRow() + 1; if (n + novos.length - 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), novos.length + 200);
-      const cab = cab_(sh), v = novos.map(r => cab.map(c => paraCelula_(r[c])));   // cabeçalho lido uma vez só sh.getRange(n, 1, v.length, v[0].length).setNumberFormat("@").setValues(v); feito[tab] = v.length;
+      const cab = cab_(sh), v = novos.map(r => cab.map(c => paraCelula_(r[c]))); sh.getRange(n, 1, v.length, v[0].length).setNumberFormat("@").setValues(v); feito[tab] = v.length;
     }); return { feito: feito };
   });
 }
