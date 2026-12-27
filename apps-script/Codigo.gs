@@ -26,13 +26,18 @@ const ABAS_ESTUDOS = {
 // Site de Flashcards (pasta flashcards/): também tem banco PRÓPRIO, a planilha DB_FLASHCARDS.
 const DB_FLASHCARDS = "1qgV7oJGzP0kIpMwrKleYs7MkIPF2nEiCOLkgGmeTEMM";
 const ABAS_FLASHCARDS = {
-  // id_pai: o tema a que o subtema pertence (vazio = é um tema)
+  // id_pai: o baralho de cima (vazio = primeiro nível). Quantos níveis quiser, como no Anki
   fla_baralhos: "id:t id_pai:t nome:t ordem:n novas:n revisoes:n nota:t criado_em:t atualizado_em:t",
   // fase: nova, aprender, revisar ou reaprender. vence: dia (revisar) ou instante (passos de minutos). facil: a "facilidade" do Anki
-  fla_cartas: "id:t id_baralho:t ordem:n frente:t verso:t fase:t passos:n vence:t dias:n facil:n lapsos:n vistas:n teimosa:b pausada:b enterrada:t ultima:t criado_em:t atualizado_em:t",
-  fla_respostas: "id:t id_carta:t id_baralho:t dia:t quando:t botao:t fase:t dias:n segundos:n desfeita:b criado_em:t atualizado_em:t"
+  fla_cartas: "id:t id_baralho:t ordem:n frente:t verso:t fase:t passos:n vence:t dias:n facil:n lapsos:n vistas:n teimosa:b pausada:b enterrada:t ultima:t criado_em:t atualizado_em:t html:b bandeira:n etiquetas:t",
+  fla_respostas: "id:t id_carta:t id_baralho:t dia:t quando:t botao:t fase:t dias:n segundos:n desfeita:b criado_em:t atualizado_em:t antes:n",
+  // riscos da caneta guardados num cartão (um registro por cartão; dados em JSON, só números)
+  fla_riscos: "id:t id_carta:t dados:t criado_em:t atualizado_em:t",
+  // imagens dos cartões (cabem numa célula) e os ajustes das regras (um registro só, em JSON)
+  fla_imagens: "id:t nome:t dados:t criado_em:t atualizado_em:t",
+  fla_ajustes: "id:t dados:t criado_em:t atualizado_em:t"
 };
-const VERSAO_ABAS = "2";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
+const VERSAO_ABAS = "3";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
 const TODAS = Object.assign({}, ABAS, ABAS_ESTUDOS, ABAS_FLASHCARDS), COLUNAS = Object.keys(TODAS).reduce((o, k) => { o[k] = TODAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
 
 // ------------------------------------------------------------------ instalação e menu da planilha
@@ -124,7 +129,8 @@ function doPost(e) {
     if (normal_(req.chave) !== normal_(chave)) throw erro_("chave", "Chave de acesso errada.");
     garantirAbas_(""); ["est", "fla"].forEach(b => { if (String(req.acao).indexOf(b + "_") === 0 || String(req.tabela || "").indexOf(b + "_") === 0) garantirAbas_(b); });
     const f = Object.prototype.hasOwnProperty.call(ACOES, req.acao) ? ACOES[req.acao] : null; if (!f) throw erro_("validacao", "Ação desconhecida.");
-    return json_(Object.assign({ ok: true }, f(req)));
+    const saida = f(req); if ((/^fla_/.test(req.acao) && !/^fla_(carregar|analise|imagens)$/.test(req.acao)) || /^fla_/.test(String(req.tabela || ""))) PropertiesService.getScriptProperties().setProperty("FLA_MARCA", String(Date.now()) + Math.floor(Math.random() * 1000));
+    return json_(Object.assign({ ok: true }, saida));
   } catch (x) { return json_({ ok: false, codigo: x && x.codigo || "erro_interno", erro: String(x && x.message || x) }); }
 }
 const json_ = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
@@ -150,43 +156,53 @@ const ACOES = {
   est_carregar: () => { const s = nome => ler_(nome).map(x => x.r); return { hoje: hoje_(), materias: s("est_materias"), assuntos: s("est_assuntos"), simulados: s("est_simulados"), semanas: s("est_semanas"), ciclo: cicloEstudos_() }; },
   /** Traz muitos registros de uma vez. O que já existe (mesmo id) não é tocado. */
   est_importar: req => importar_(["est_materias", "est_assuntos", "est_simulados", "est_semanas"], req.dados),
-  /** Flashcards: tudo de uma vez. As respostas vêm somadas por dia; só as de hoje e de ontem vêm inteiras (limites do dia). */
-  fla_carregar: () => {
-    const s = nome => ler_(nome).map(x => x.r), corte = Utilities.formatDate(new Date(Date.now() - 2 * 864e5), FUSO, "yyyy-MM-dd"), dias = {}, perto = [];
-    ler_("fla_respostas", 20000).forEach(x => { const r = x.r; if (r.desfeita) return; if (r.dia >= corte) { perto.push(r); return; } const d = dias[r.dia] || (dias[r.dia] = [0, 0, 0]), rev = r.fase === "revisar"; d[0]++; if (rev) { d[1]++; if (r.botao !== "errei") d[2]++; } });
-    return { baralhos: s("fla_baralhos"), cartas: s("fla_cartas"), dias: dias, respostas: perto };
+  /** Flashcards: tudo de uma vez. Das respostas, só as dos últimos dias (limites do dia). O histórico inteiro vem somado em fla_analise. */
+  fla_carregar: req => {
+    // "marca" muda a cada gravação: se nada mudou desde a última vez, não manda tudo de novo
+    const marca = PropertiesService.getScriptProperties().getProperty("FLA_MARCA") || "0"; if (req.marca && req.marca === marca) return { igual: true };
+    const s = nome => ler_(nome).map(x => { delete x.r.criado_em; delete x.r.atualizado_em; return x.r; }), corte = Utilities.formatDate(new Date(Date.now() - 2 * 864e5), FUSO, "yyyy-MM-dd"), perto = [];
+    ler_("fla_respostas", 5000).forEach(x => { const r = x.r; if (!r.desfeita && r.dia >= corte) perto.push(r); });
+    return { baralhos: s("fla_baralhos"), cartas: s("fla_cartas"), dias: {}, respostas: perto, riscos: s("fla_riscos"), ajustes: s("fla_ajustes"), marca: marca };
   },
-  fla_criar: req => importar_(["fla_baralhos", "fla_cartas"], { fla_baralhos: req.baralhos, fla_cartas: req.cartas }),
+  /** Histórico inteiro somado por dia e baralho e por hora, para a aba Análises (mesma conta de analises.js). O site soma as respostas de "corte" em diante. */
+  fla_analise: () => {
+    const corte = Utilities.formatDate(new Date(Date.now() - 864e5), FUSO, "yyyy-MM-dd"), D = {}, H = {}, B = ["errei", "dificil", "bom", "facil"], mais = (o, k, L) => { const a = o[k]; if (!a) o[k] = L; else for (let i = 0; i < L.length; i++) a[i] += L[i]; };
+    ler_("fla_respostas").forEach(x => { const r = x.r; if (r.desfeita || !r.dia || r.dia >= corte) return; const v = r.fase === "revisar" ? 1 : 0, ok = v && r.botao !== "errei" ? 1 : 0, m = v && Number(r.antes) >= 21 ? 1 : 0; mais(D, r.dia + "|" + r.id_baralho, [1, r.fase === "nova" ? 1 : 0, v, ok, Number(r.segundos) || 0].concat(B.map(b => b === r.botao ? 1 : 0), [v - m, ok && !m ? 1 : 0, m, ok && m ? 1 : 0])); mais(H, r.id_baralho + "|" + (Number(String(r.quando).slice(11, 13)) + 21) % 24, [1, v, ok]); });
+    return { corte: corte, dias: Object.keys(D).map(k => k.split("|").concat(D[k])), horas: Object.keys(H).map(k => { const p = k.split("|"); return [p[0], Number(p[1])].concat(H[k]); }) };
+  },
+  fla_imagens: req => { const q = {}; (req.nomes || []).forEach(n => { q[n] = 1; }); return { imagens: ler_("fla_imagens").filter(x => q[x.r.nome]).map(x => ({ nome: x.r.nome, dados: x.r.dados })) }; },
+  fla_criar: req => importar_(["fla_baralhos", "fla_cartas", "fla_respostas", "fla_imagens"], { fla_imagens: req.imagens, fla_baralhos: req.baralhos, fla_cartas: req.cartas, fla_respostas: req.respostas }),
   /** Guarda a resposta e o novo estado da carta. Reenviar não duplica; resposta antiga que chega atrasada entra no histórico, mas não volta a carta no tempo. */
   fla_responder: req => trava_(() => {
     const p = Object.assign({}, req.resposta), e = req.estado || {}; if (!/^[\w-]{8,64}$/.test(String(p.id || "")) || ["errei", "dificil", "bom", "facil"].indexOf(p.botao) < 0 || !ehData_(p.dia)) throw erro_("validacao", "Resposta inválida.");
-    const x = ler_("fla_cartas").find(y => y.r.id === p.id_carta); if (!x) throw erro_("nao_encontrado", "Essa carta não existe mais."); if (ler_("fla_respostas", 3000).some(y => y.r.id === p.id)) return { carta: x.r, repetido: true };
+    const x = achar_("fla_cartas", p.id_carta); if (!x) throw erro_("nao_encontrado", "Essa carta não existe mais."); if (ler_("fla_respostas", 3000).some(y => y.r.id === p.id)) return { carta: x.r, repetido: true };
     if (!x.r.ultima || String(p.quando) >= x.r.ultima) { ESTADO_CARTA.forEach(c => { if (e[c] !== undefined) x.r[c] = e[c]; }); regras_("fla_cartas", x.r); x.r.atualizado_em = agora_(); gravarLinha_("fla_cartas", x.linha, x.r); } p.desfeita = false; gravarNova_("fla_respostas", p); return { carta: x.r };
   }),
   /** Desfazer: a resposta fica marcada (nada é apagado) e a carta volta a como estava. */
   fla_desfazer: req => trava_(() => {
-    const p = ler_("fla_respostas", 3000).find(y => y.r.id === req.id), x = ler_("fla_cartas").find(y => y.r.id === req.id_carta); if (!p || !x) throw erro_("nao_encontrado", "Essa resposta não existe mais."); if (p.r.desfeita) return { repetido: true };
+    const p = ler_("fla_respostas", 3000).find(y => y.r.id === req.id), x = achar_("fla_cartas", req.id_carta); if (!p || !x) throw erro_("nao_encontrado", "Essa resposta não existe mais."); if (p.r.desfeita) return { repetido: true };
     p.r.desfeita = true; p.r.atualizado_em = agora_(); gravarLinha_("fla_respostas", p.linha, p.r); if (x.r.ultima === p.r.quando) { ESTADO_CARTA.forEach(c => { if (req.estado && req.estado[c] !== undefined) x.r[c] = req.estado[c]; }); regras_("fla_cartas", x.r); x.r.atualizado_em = agora_(); gravarLinha_("fla_cartas", x.linha, x.r); } return { carta: x.r };
   }),
   criar: req => trava_(() => {
     const tab = tabela_(req.tabela), r = Object.assign({}, req.registro), id = String(r.id || ""); if (!/^[\w-]{8,64}$/.test(id)) throw erro_("validacao", "Registro sem identificação.");
-    const ja = ler_(tab).find(x => x.r.id === id); if (ja) return { registro: ja.r, repetido: true };   // reenvio da mesma gravação não duplica
+    const ja = achar_(tab, id); if (ja) return { registro: ja.r, repetido: true };   // reenvio da mesma gravação não duplica
     regras_(tab, r); return { registro: gravarNova_(tab, r) };
   }),
   atualizar: req => trava_(() => {
-    const tab = tabela_(req.tabela), x = ler_(tab).find(y => y.r.id === req.id); if (!x) throw erro_("nao_encontrado", "Esse registro não existe mais.");
+    const tab = tabela_(req.tabela), x = achar_(tab, req.id); if (!x) throw erro_("nao_encontrado", "Esse registro não existe mais.");
     const c = Object.assign({}, req.campos); delete c.id; delete c.criado_em; delete c.espaco;
     if (tab === "est_semanas" && c.marca && typeof c.marca === "object") { let m = {}; try { m = JSON.parse(x.r.marcas || "{}") || {}; } catch (e) { m = {}; } Object.keys(c.marca).forEach(k => { if (c.marca[k]) m[k] = String(c.marca[k]); else delete m[k]; }); c.marcas = JSON.stringify(m); } delete c.marca;   // chega só a mudança
     const r = Object.assign({}, x.r, c); regras_(tab, r); r.atualizado_em = agora_(); gravarLinha_(tab, x.linha, r); return { registro: r };
   }),
   excluir: req => trava_(() => {
-    const tab = tabela_(req.tabela), x = ler_(tab).find(y => y.r.id === req.id); if (!x) throw erro_("nao_encontrado", "Esse registro não existe mais.");
+    const tab = tabela_(req.tabela), x = achar_(tab, req.id); if (!x) throw erro_("nao_encontrado", "Esse registro não existe mais.");
     if (tab === "tarefas") apagar_("tarefa_registros", y => y.id_tarefa === req.id);
     if (tab === "etiquetas") {
       ler_("tarefas").filter(y => String(y.r.etiquetas).split(";").indexOf(req.id) >= 0).forEach(y => { y.r.etiquetas = y.r.etiquetas.split(";").filter(i => i && i !== req.id).join(";"); gravarLinha_("tarefas", y.linha, y.r); });
       ler_("etiquetas").filter(y => y.r.junto === req.id).forEach(y => { y.r.junto = ""; gravarLinha_("etiquetas", y.linha, y.r); });
     }
-    if (tab === "est_materias") apagar_("est_assuntos", y => y.id_materia === req.id); if (tab === "fla_baralhos") { const f = ler_(tab).filter(y => y.r.id_pai === req.id).map(y => y.r.id).concat(req.id); apagar_("fla_cartas", y => f.indexOf(y.id_baralho) >= 0); apagar_(tab, y => y.id_pai === req.id); }
+    if (tab === "est_materias") apagar_("est_assuntos", y => y.id_materia === req.id); if (tab === "fla_baralhos") { const L = ler_(tab).map(y => y.r), f = [req.id]; for (let i = 0; i < f.length; i++) L.forEach(y => { if (y.id_pai === f[i] && f.indexOf(y.id) < 0) f.push(y.id); }); const C = {}; ler_("fla_cartas").forEach(y => { if (f.indexOf(y.r.id_baralho) >= 0) C[y.r.id] = 1; }); apagar_("fla_riscos", y => C[y.id_carta]); apagar_("fla_cartas", y => f.indexOf(y.id_baralho) >= 0); apagar_(tab, y => f.indexOf(y.id) > 0); }
+    if (tab === "fla_cartas") apagar_("fla_riscos", y => y.id_carta === req.id);
     apagar_(tab, y => y.id === req.id); return {};
   }),
   /** Marca um dia. Toques chegam como SOMA (+1) e itens como MUDANÇA, para um aparelho não apagar o que o outro marcou; "envio" repetido não soma de novo. */
@@ -216,7 +232,7 @@ function semanaDoCiclo_(t, itens, antes, data) {
     });
   } catch (e) { console.warn("semana do ciclo: " + (e && e.message || e)); }
 }
-function tabela_(t) { if (["etiquetas", "tarefas", "est_materias", "est_assuntos", "est_simulados", "est_semanas", "fla_baralhos", "fla_cartas"].indexOf(t) < 0) throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
+function tabela_(t) { if (["etiquetas", "tarefas", "est_materias", "est_assuntos", "est_simulados", "est_semanas", "fla_baralhos", "fla_cartas", "fla_riscos", "fla_ajustes"].indexOf(t) < 0) throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
 
 /** Estudos: confere os dados antes de gravar. */
 function regrasEstudos_(tab, r) {
@@ -235,7 +251,10 @@ function regrasEstudos_(tab, r) {
 const ESTADO_CARTA = ["fase", "passos", "vence", "dias", "facil", "lapsos", "vistas", "teimosa", "ultima"];
 function regrasFlashcards_(tab, r) {
   const n = (c, a, b, v) => { const x = r[c] == null || r[c] === "" ? v : Number(r[c]); if (isNaN(x) || x < a || x > b) throw erro_("validacao", "Número inválido."); r[c] = x; };
-  if (tab === "fla_baralhos") { r.nome = String(r.nome || "").trim(); if (!r.nome || r.nome.length > 80) throw erro_("validacao", "Dê um nome para o baralho."); n("novas", 0, 9999, 20); n("revisoes", 0, 9999, 200); r.id_pai = String(r.id_pai || ""); if (r.id_pai && !ler_("fla_baralhos").some(x => x.r.id === r.id_pai && !x.r.id_pai && x.r.id !== r.id)) r.id_pai = ""; return; }
+  if (tab === "fla_ajustes") { let a = null; try { a = JSON.parse(r.dados); } catch (e) { /* cai no erro abaixo */ } const bom = (x, u) => typeof x === "number" && x >= 1 && x <= u, P = x => Array.isArray(x) && x.length && x.length < 9 && x.every(y => bom(y, 1440)); if (!a || !P(a.passos) || !P(a.repassos) || !bom(a.maximo, 36500)) throw erro_("validacao", "Ajustes inválidos."); return; }
+  if (tab === "fla_imagens") { if (!r.nome || !/^data:image\/(png|jpeg|gif|webp);base64,[\w+\/=]+$/.test(String(r.dados || "")) || r.dados.length > 49000) throw erro_("validacao", "Imagem inválida."); return; }
+  if (tab === "fla_riscos") { let d = null; try { d = JSON.parse(r.dados); } catch (e) { /* cai no erro abaixo */ } if (!r.id_carta || !d || !Array.isArray(d.f) || !Array.isArray(d.v) || String(r.dados).length > 45000) throw erro_("validacao", "Riscos inválidos."); return; }
+  if (tab === "fla_baralhos") { r.nome = String(r.nome || "").trim(); if (!r.nome || r.nome.length > 200) throw erro_("validacao", "Dê um nome para o baralho."); n("novas", 0, 9999, 20); n("revisoes", 0, 9999, 200); r.id_pai = String(r.id_pai || ""); if (r.id_pai) { const P = {}; ler_("fla_baralhos").forEach(x => { P[x.r.id] = x.r.id_pai || "#"; }); let k = r.id_pai, v = 0; while (P[k] && k !== r.id && v++ < 99) k = P[k]; if (k !== "#") throw erro_("validacao", "Um baralho não pode ficar dentro dele mesmo."); } return; }
   r.frente = String(r.frente || "").trim(); r.verso = String(r.verso || "").trim(); if (!r.frente) throw erro_("validacao", "Escreva a frente da carta."); if (r.frente.length > 8000 || r.verso.length > 8000) throw erro_("validacao", "Texto grande demais.");
   r.fase = r.fase || "nova"; if (["nova", "aprender", "revisar", "reaprender"].indexOf(r.fase) < 0) throw erro_("validacao", "Fase inválida."); if (r.fase !== "nova" && !/^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/.test(String(r.vence || ""))) throw erro_("validacao", "Data inválida."); if (r.fase === "nova") r.vence = "";
   n("passos", 0, 99, 0); n("dias", 0, 36500, 0); n("facil", 0, 99, 0); n("lapsos", 0, 99999, 0); n("vistas", 0, 999999, 0); if (r.enterrada && !ehData_(r.enterrada)) throw erro_("validacao", "Data inválida.");
@@ -245,7 +264,7 @@ function importar_(tabs, dados) {
   return trava_(() => {
     const feito = {}; tabs.forEach(tab => {
       const L = dados && dados[tab]; if (!Array.isArray(L) || !L.length) return; const tem = {}; ler_(tab).forEach(x => { tem[x.r.id] = 1; });
-      const novos = L.filter(r => /^[\w-]{8,64}$/.test(String(r.id || "")) && !tem[r.id] && (tem[r.id] = 1)).map(r => { const o = {}; COLUNAS[tab].forEach(c => { o[c.nome] = r[c.nome] === undefined ? null : r[c.nome]; }); if (tab === "fla_cartas") regras_(tab, o); if (tab === "fla_baralhos" && !o.id_pai) o.id_pai = ""; o.criado_em = o.atualizado_em = agora_(); return o; }); if (!novos.length) { feito[tab] = 0; return; }
+      const novos = L.filter(r => /^[\w-]{8,64}$/.test(String(r.id || "")) && !tem[r.id] && (tem[r.id] = 1)).map(r => { const o = {}; COLUNAS[tab].forEach(c => { o[c.nome] = r[c.nome] === undefined ? null : r[c.nome]; }); if (tab === "fla_cartas" || tab === "fla_imagens") regras_(tab, o); if (tab === "fla_baralhos" && !o.id_pai) o.id_pai = ""; o.criado_em = o.atualizado_em = agora_(); return o; }); if (!novos.length) { feito[tab] = 0; return; }
       const sh = aba_(tab), n = sh.getLastRow() + 1; if (n + novos.length - 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), novos.length + 200);
       const v = novos.map(r => linhaDe_(sh, r)); sh.getRange(n, 1, v.length, v[0].length).setNumberFormat("@").setValues(v); feito[tab] = v.length;
     }); return { feito: feito };
@@ -279,6 +298,12 @@ function cab_(sh) { return sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn()))
 function ler_(nome, ultimas) {
   const sh = aba_(nome), tot = sh.getLastRow() - 1, n = Math.min(tot, ultimas || tot), pula = tot - n; if (n < 1) return []; const cab = cab_(sh), cols = COLUNAS[nome].map(c => ({ nome: c.nome, tipo: c.tipo, k: cab.indexOf(c.nome) }));
   return sh.getRange(2 + pula, 1, n, cab.length).getValues().map((l, i) => { const r = {}; cols.forEach(c => { r[c.nome] = deCelula_(c.tipo, c.k < 0 ? "" : l[c.k], c.nome); }); return { linha: i + 2 + pula, r: r }; }).filter(x => x.r.id);
+}
+/** Uma linha só: lê a coluna do id e depois a linha. Com milhares de cartas, ler tudo a cada resposta seria lento. */
+function achar_(nome, id) {
+  const sh = aba_(nome), n = sh.getLastRow() - 1; if (n < 1 || !id) return null; const cab = cab_(sh), col = cab.indexOf("id") + 1; if (!col) return null;
+  const i = sh.getRange(2, col, n, 1).getValues().findIndex(v => String(v[0]) === String(id)); if (i < 0) return null;
+  const l = sh.getRange(i + 2, 1, 1, cab.length).getValues()[0], r = {}; COLUNAS[nome].forEach(c => { const k = cab.indexOf(c.nome); r[c.nome] = deCelula_(c.tipo, k < 0 ? "" : l[k], c.nome); }); return { linha: i + 2, r: r };
 }
 function deCelula_(tipo, v, nome) {
   if (v instanceof Date) v = Utilities.formatDate(v, FUSO, /^hora/.test(nome) ? "HH:mm" : "yyyy-MM-dd");   // alguém mexeu na mão e a planilha virou data
