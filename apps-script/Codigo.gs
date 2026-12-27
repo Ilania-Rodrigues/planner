@@ -1,0 +1,146 @@
+/**
+ * Planner: banco de dados na planilha e porta de entrada (App da Web) para o site.
+ * Este arquivo fica DENTRO da planilha (Extensões > Apps Script). Rode instalar() uma vez.
+ */
+
+// Temas criados na instalação. Pode mudar antes de rodar instalar(); depois, edite pelo próprio Planner.
+const TEMAS_INICIAIS = ["Trabalho", "Casa", "Saúde", "Estudos", "Pessoal", "Lazer"];
+
+const FUSO = "America/Sao_Paulo", DIAS_HISTORICO = 400;
+// colunas de cada aba. t = texto, n = número, b = sim/não. Tudo é gravado como texto simples, para a planilha não "corrigir" datas e horas.
+const ABAS = {
+  etiquetas: "id:t nome:t junto:t cor:n ordem:n criado_em:t atualizado_em:t",
+  tarefas: "id:t tipo:t titulo:t notas:t etiquetas:t checklist:t links:t local:t hora:t hora_fim:t ordem:n botao_mais:b botao_menos:b zera:t meta:n repete:t cada:n dias:t modo_mes:t inicio:t ate:t excecoes:t pausada:b prazo:t prazo_fim:t concluida_em:t criado_em:t atualizado_em:t",
+  tarefa_registros: "id:t id_tarefa:t data:t mais:n menos:n feita:b itens:t envios:t criado_em:t atualizado_em:t"
+};
+const COLUNAS = Object.keys(ABAS).reduce((o, k) => { o[k] = ABAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
+
+// ------------------------------------------------------------------ instalação e menu da planilha
+/** Cria as abas e a chave de acesso. Pode rodar de novo: não apaga nada e não troca a chave. */
+function instalar() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet(); PropertiesService.getScriptProperties().setProperty("PLANILHA", ss.getId());
+  Object.keys(ABAS).forEach(nome => {
+    const cols = COLUNAS[nome].map(c => c.nome); let sh = ss.getSheetByName(nome); if (!sh) sh = ss.insertSheet(nome);
+    if (sh.getMaxColumns() < cols.length) sh.insertColumnsAfter(sh.getMaxColumns(), cols.length - sh.getMaxColumns());
+    const tem = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String).filter(String) : [], falta = cols.filter(c => tem.indexOf(c) < 0), cab = tem.concat(falta);
+    if (sh.getMaxColumns() < cab.length) sh.insertColumnsAfter(sh.getMaxColumns(), cab.length - sh.getMaxColumns());
+    sh.getRange(1, 1, sh.getMaxRows(), cab.length).setNumberFormat("@"); if (falta.length) sh.getRange(1, 1, 1, cab.length).setValues([cab]);
+    sh.setFrozenRows(1); sh.getRange(1, 1, 1, cab.length).setFontWeight("bold");
+  });
+  if (!ler_("etiquetas").length) TEMAS_INICIAIS.forEach((nome, i) => gravarNova_("etiquetas", { id: Utilities.getUuid(), nome: nome, junto: "", ordem: i + 1 }));
+  const p = PropertiesService.getScriptProperties(); if (!p.getProperty("CHAVE")) p.setProperty("CHAVE", novaChave_());
+  console.log("Pronto. Para ver a chave de acesso: volte à planilha, recarregue a página e use o menu Planner > Ver minha chave.");
+}
+function onOpen() { SpreadsheetApp.getUi().createMenu("Planner").addItem("Ver minha chave", "verChave").addItem("Trocar a chave", "trocarChave").addToUi(); }
+function verChave() { const c = PropertiesService.getScriptProperties().getProperty("CHAVE"), ui = SpreadsheetApp.getUi(); ui.alert("Sua chave de acesso", c ? c + "\n\nDigite no site do Planner. Não mande para ninguém." : "Rode a função instalar primeiro.", ui.ButtonSet.OK); }
+function trocarChave() {
+  const ui = SpreadsheetApp.getUi(); if (ui.alert("Trocar a chave?", "Todos os aparelhos vão pedir a chave nova. Suas tarefas não mudam.", ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  PropertiesService.getScriptProperties().setProperty("CHAVE", novaChave_()); verChave();
+}
+/** 20 letras e números, sem os que confundem (0/o, 1/l/i), em grupos de 5. */
+function novaChave_() {
+  const L = "abcdefghjkmnpqrstuvwxyz23456789", b = []; while (b.length < 20) Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid()).forEach(x => { const v = x & 255; if (v < 248 && b.length < 20) b.push(L[v % 31]); });
+  return b.join("").replace(/(.{5})(?=.)/g, "$1-");
+}
+
+// ------------------------------------------------------------------ App da Web
+/** Abrir o endereço /exec no navegador mostra se está tudo de pé (sem dados e sem a chave). */
+function doGet() {
+  let ok = false; try { const ss = planilha_(); ok = Object.keys(ABAS).every(n => ss.getSheetByName(n)) && !!PropertiesService.getScriptProperties().getProperty("CHAVE"); } catch (e) { return json_({ ok: false, app: "planner", erro: String(e && e.message || e) }); }
+  return json_({ ok: true, app: "planner", instalado: ok });
+}
+function doPost(e) {
+  try {
+    const req = JSON.parse(e.postData.contents), chave = PropertiesService.getScriptProperties().getProperty("CHAVE");
+    if (!chave) throw erro_("chave", "O Planner ainda não foi instalado. Rode a função instalar.");
+    if (normal_(req.chave) !== normal_(chave)) throw erro_("chave", "Chave de acesso errada.");
+    const f = Object.prototype.hasOwnProperty.call(ACOES, req.acao) ? ACOES[req.acao] : null; if (!f) throw erro_("validacao", "Ação desconhecida.");
+    return json_(Object.assign({ ok: true }, f(req)));
+  } catch (x) { return json_({ ok: false, codigo: x && x.codigo || "erro_interno", erro: String(x && x.message || x) }); }
+}
+const json_ = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+const normal_ = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function erro_(codigo, msg) { const e = new Error(msg); e.codigo = codigo; return e; }
+/** Uma gravação por vez: dois aparelhos ao mesmo tempo não se atropelam. */
+function trava_(f) { const l = LockService.getScriptLock(); if (!l.tryLock(20000)) throw erro_("ocupado", "Planilha ocupada. Tentando de novo."); try { const r = f(); SpreadsheetApp.flush(); return r; } finally { l.releaseLock(); } }
+
+const agora_ = () => Utilities.formatDate(new Date(), FUSO, "yyyy-MM-dd'T'HH:mm:ssXXX"), hoje_ = () => Utilities.formatDate(new Date(), FUSO, "yyyy-MM-dd");
+const ehData_ = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ""))) return false; const d = new Date(s + "T12:00:00Z"); return !isNaN(d) && d.toISOString().slice(0, 10) === s; };
+const ehHora_ = s => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(s || ""));
+const semAcento_ = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+const lista_ = s => { try { const a = JSON.parse(s || "[]"); return Array.isArray(a) ? a : null; } catch (e) { return null; } };
+
+const ACOES = {
+  ping: () => ({}),
+  prod_carregar: () => {
+    const corte = Utilities.formatDate(new Date(Date.now() - DIAS_HISTORICO * 864e5), FUSO, "yyyy-MM-dd"), s = nome => ler_(nome).map(x => x.r);
+    return { hoje: hoje_(), etiquetas: s("etiquetas"), tarefas: s("tarefas"), registros: s("tarefa_registros").filter(r => r.data >= corte), ultimo_dia: PropertiesService.getScriptProperties().getProperty("ULTIMO_DIA") || "" };
+  },
+  prod_dia: req => { if (!ehData_(req.dia)) throw erro_("validacao", "Dia inválido."); PropertiesService.getScriptProperties().setProperty("ULTIMO_DIA", req.dia); return { dia: req.dia }; },
+  criar: req => trava_(() => {
+    const tab = tabela_(req.tabela), r = Object.assign({}, req.registro), id = String(r.id || ""); if (!/^[\w-]{8,64}$/.test(id)) throw erro_("validacao", "Registro sem identificação.");
+    const ja = ler_(tab).find(x => x.r.id === id); if (ja) return { registro: ja.r, repetido: true };   // reenvio da mesma gravação não duplica
+    regras_(tab, r); return { registro: gravarNova_(tab, r) };
+  }),
+  atualizar: req => trava_(() => {
+    const tab = tabela_(req.tabela), x = ler_(tab).find(y => y.r.id === req.id); if (!x) throw erro_("nao_encontrado", "Esse registro não existe mais.");
+    const c = Object.assign({}, req.campos); delete c.id; delete c.criado_em; const r = Object.assign({}, x.r, c); regras_(tab, r); r.atualizado_em = agora_(); gravarLinha_(tab, x.linha, r); return { registro: r };
+  }),
+  excluir: req => trava_(() => {
+    const tab = tabela_(req.tabela), x = ler_(tab).find(y => y.r.id === req.id); if (!x) throw erro_("nao_encontrado", "Esse registro não existe mais.");
+    if (tab === "tarefas") apagar_("tarefa_registros", y => y.id_tarefa === req.id);
+    if (tab === "etiquetas") {
+      ler_("tarefas").filter(y => String(y.r.etiquetas).split(";").indexOf(req.id) >= 0).forEach(y => { y.r.etiquetas = y.r.etiquetas.split(";").filter(i => i && i !== req.id).join(";"); gravarLinha_("tarefas", y.linha, y.r); });
+      ler_("etiquetas").filter(y => y.r.junto === req.id).forEach(y => { y.r.junto = ""; gravarLinha_("etiquetas", y.linha, y.r); });
+    }
+    apagar_(tab, y => y.id === req.id); return {};
+  }),
+  /** Marca um dia. Toques chegam como SOMA (+1) e itens como MUDANÇA, para um aparelho não apagar o que o outro marcou; "envio" repetido não soma de novo. */
+  prod_marcar: req => trava_(() => {
+    if (!ehData_(req.data)) throw erro_("validacao", "Data inválida."); const t = ler_("tarefas").find(x => x.r.id === req.id_tarefa); if (!t) throw erro_("nao_encontrado", "Essa tarefa não existe mais.");
+    const itens = req.itens && typeof req.itens === "object" && !Array.isArray(req.itens) ? req.itens : null, L = lista_(t.r.checklist) || [], envio = String(req.envio || "").replace(/[^\w-]/g, "").slice(0, 40);
+    if (t.r.tipo === "afazer") { if (itens) { t.r.checklist = JSON.stringify(L.map(i => itens[i.id] === undefined ? i : Object.assign({}, i, { f: itens[i.id] === true }))); t.r.atualizado_em = agora_(); gravarLinha_("tarefas", t.linha, t.r); } return { tarefa: t.r }; }
+    const x = ler_("tarefa_registros").find(y => y.r.id_tarefa === req.id_tarefa && y.r.data === req.data), r = x ? x.r : { id: Utilities.getUuid(), id_tarefa: req.id_tarefa, data: req.data, mais: 0, menos: 0, feita: false, itens: "" }, ja = String(r.envios || "").split(";").filter(String);
+    if (envio && ja.indexOf(envio) >= 0) return { registro: r, repetido: true };
+    if (req.soma) ["mais", "menos"].forEach(c => { r[c] = Math.max(0, Math.min(999, (Number(r[c]) || 0) + (Math.round(Number(req.soma[c])) || 0))); }); if (req.feita !== undefined) r.feita = req.feita === true;
+    if (itens) { const on = {}; (lista_(r.itens) || []).forEach(i => { on[i] = 1; }); Object.keys(itens).forEach(i => { if (itens[i] === true) on[i] = 1; else delete on[i]; }); r.itens = JSON.stringify(L.map(i => i.id).filter(i => on[i])); }
+    if (envio) r.envios = ja.concat(envio).slice(-20).join(";"); if (x) { r.atualizado_em = agora_(); gravarLinha_("tarefa_registros", x.linha, r); return { registro: r }; } return { registro: gravarNova_("tarefa_registros", r) };
+  })
+};
+function tabela_(t) { if (t !== "etiquetas" && t !== "tarefas") throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
+
+/** Confere os dados antes de gravar. */
+function regras_(tab, r) {
+  if (tab === "etiquetas") { r.nome = String(r.nome || "").trim(); if (!r.nome) throw erro_("validacao", "Dê um nome para o tema."); if (ler_("etiquetas").some(x => x.r.id !== r.id && semAcento_(x.r.nome) === semAcento_(r.nome))) throw erro_("validacao", "Já existe o tema \"" + r.nome + "\"."); return; }
+  if (["habito", "diaria", "afazer"].indexOf(r.tipo) < 0) throw erro_("validacao", "Tipo de tarefa inválido."); r.titulo = String(r.titulo || "").trim(); if (!r.titulo) throw erro_("validacao", "Dê um título para a tarefa.");
+  Object.keys(r).forEach(k => { if (typeof r[k] === "string" && r[k].length > 45000) throw erro_("validacao", "Texto grande demais."); });
+  ["prazo", "prazo_fim", "inicio", "ate"].forEach(c => { if (r[c] && !ehData_(r[c])) throw erro_("validacao", "Data inválida."); }); if (r.hora && !ehHora_(r.hora)) throw erro_("validacao", "Hora inválida. Use 09:30.");
+  if (!r.hora || !ehHora_(r.hora_fim) || (r.hora_fim <= r.hora && !(r.tipo === "afazer" && r.prazo_fim > r.prazo))) r.hora_fim = "";
+  if (r.tipo !== "afazer" || !r.prazo || !r.prazo_fim || r.prazo_fim <= r.prazo) r.prazo_fim = "";
+  if (r.tipo !== "diaria") { r.ate = ""; r.excecoes = ""; } else { if (r.ate && r.inicio && r.ate < r.inicio) throw erro_("validacao", "A repetição termina antes de começar."); if (!r.repete) r.repete = "semanal"; if (!r.inicio) r.inicio = hoje_(); r.cada = Math.max(1, Math.min(365, Math.round(Number(r.cada)) || 1)); }
+  if (r.tipo === "habito") { if (!r.zera) r.zera = "diaria"; if (r.botao_mais == null || r.botao_mais === "") r.botao_mais = true; if (r.botao_mais !== true && r.botao_menos !== true) throw erro_("validacao", "Deixe pelo menos um botão ligado (+ ou −)."); }
+  if (!lista_(r.checklist)) throw erro_("validacao", "Lista de itens inválida."); const lk = lista_(r.links); if (!lk || lk.some(x => !/^https?:\/\//i.test(String((x || {}).u || "")))) throw erro_("validacao", "Os links precisam começar com http:// ou https://.");
+}
+
+// ------------------------------------------------------------------ planilha
+/** Só abre a planilha onde foi instalado (o App da Web não enxerga a planilha "ativa": abre pelo id guardado). */
+let PLAN_ = null; function planilha_() { if (!PLAN_) { const id = PropertiesService.getScriptProperties().getProperty("PLANILHA"); if (!id) throw erro_("sem_aba", "O Planner ainda não foi instalado. Rode a função instalar."); PLAN_ = SpreadsheetApp.openById(id); } return PLAN_; }
+function aba_(nome) { const sh = planilha_().getSheetByName(nome); if (!sh) throw erro_("sem_aba", "A aba " + nome + " não existe. Rode a função instalar."); return sh; }
+function cab_(sh) { return sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(v => String(v).trim()); }
+function ler_(nome) {
+  const sh = aba_(nome), n = sh.getLastRow() - 1; if (n < 1) return []; const cab = cab_(sh), cols = COLUNAS[nome].map(c => ({ nome: c.nome, tipo: c.tipo, k: cab.indexOf(c.nome) }));
+  return sh.getRange(2, 1, n, cab.length).getValues().map((l, i) => { const r = {}; cols.forEach(c => { r[c.nome] = deCelula_(c.tipo, c.k < 0 ? "" : l[c.k], c.nome); }); return { linha: i + 2, r: r }; }).filter(x => x.r.id);
+}
+function deCelula_(tipo, v, nome) {
+  if (v instanceof Date) v = Utilities.formatDate(v, FUSO, /^hora/.test(nome) ? "HH:mm" : "yyyy-MM-dd");   // alguém mexeu na mão e a planilha virou data
+  const s = String(v == null ? "" : v).replace(/^ (?=[=+'])/, ""); if (tipo === "t") return s; if (s === "") return null; if (tipo === "b") return /^(true|verdadeiro|sim|1)$/i.test(s); const n = Number(s.replace(",", ".")); return isNaN(n) ? null : n;
+}
+/** Texto que começa com = + ou ' ganha um espaço na frente, para a planilha não achar que é fórmula. */
+function paraCelula_(v) { return v == null ? "" : String(v).replace(/^(?=[=+'])/, " "); }
+function linhaDe_(sh, r) { return cab_(sh).map(c => paraCelula_(r[c])); }
+function gravarLinha_(nome, linha, r) { const sh = aba_(nome), v = linhaDe_(sh, r); sh.getRange(linha, 1, 1, v.length).setNumberFormat("@").setValues([v]); }
+function gravarNova_(nome, r) {
+  const o = {}; COLUNAS[nome].forEach(c => { const v = r[c.nome]; o[c.nome] = v === undefined || (v === "" && c.tipo !== "t") ? (c.tipo === "t" ? "" : null) : v; }); o.criado_em = o.atualizado_em = agora_();
+  const sh = aba_(nome), n = sh.getLastRow() + 1; if (n > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200); gravarLinha_(nome, n, o); return o;
+}
+function apagar_(nome, f) { const sh = aba_(nome); ler_(nome).filter(x => f(x.r)).map(x => x.linha).sort((a, b) => b - a).forEach(l => { if (sh.getMaxRows() <= 2) sh.insertRowsAfter(sh.getMaxRows(), 50); sh.deleteRow(l); }); }
