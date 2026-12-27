@@ -17,6 +17,7 @@
   <script src="config.js"></script>
   <script src="tema.js"></script>
   <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="agenda.css">
   <link rel="stylesheet" href="vida/gatas.css">
   <link rel="stylesheet" href="gata.css">
 </head>
@@ -34,8 +35,9 @@
   <nav class="tabbar" id="tabbar" aria-label="Navegação rápida">
     <button type="button" data-col="habito"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span>Hábitos</span></button>
     <button type="button" data-col="diaria"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.5L4 15M4 20v-5h5"/></svg><span>Diárias</span></button>
-    <button type="button" class="tabfab" data-novo-abre="atual" aria-label="Nova tarefa"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <button type="button" data-col="afazer"><svg viewBox="0 0 24 24"><path d="M4 6l2 2 3-3M4 13l2 2 3-3M12 7h8M12 14h8M4 20h16"/></svg><span>Afazeres</span></button>
+    <button type="button" class="tabfab" data-novo-abre="atual" aria-label="Nova tarefa"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" data-tela="agenda"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></svg><span>Agenda</span></button>
     <button type="button" data-ir-etq><svg viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.5" cy="8.5" r="1"/></svg><span>Temas</span></button>
   </nav>
   <main id="app"></main>
@@ -45,6 +47,7 @@
   <script src="api.js"></script>
   <script src="fila.js"></script>
   <script src="rotina.js"></script>
+  <script src="agenda.js"></script>
   <script src="app.js"></script>
   <script src="gata-desenho.js"></script>
   <script src="gata.js"></script>

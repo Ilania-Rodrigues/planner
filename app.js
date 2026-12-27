@@ -14,7 +14,7 @@
     diaria: { n: "Diárias", um: "diária", novo: "Adicionar uma diária", ph: "ÁREA | TIPO | DETALHE", vazio: "O que se repete: reunião, ponto, estudo. Volta sozinha nos dias marcados.", f: [["", "Hoje"], ["outras", "Outros dias"], ["todas", "Todas"]] },
     afazer: { n: "Afazeres", um: "afazer", novo: "Adicionar um afazer", ph: "ÁREA | TIPO | DETALHE", vazio: "O que se faz uma vez só: consulta, compra, entrega. Some quando você conclui.", f: [["", "A fazer"], ["data", "Com data"], ["feitos", "Concluídos"]] }
   };
-  const S = { hoje: hojeSP(), esp: ler("planner_espaco", "pessoal") === "trabalho" ? "trabalho" : "pessoal", B: null, etq: "", busca: "", col: ler("planner_col", "diaria"), filtro: { habito: "", diaria: "", afazer: "" }, aberto: new Set(), apres: apresLigada(), D: null, saindo: new Set() };
+  const S = { hoje: hojeSP(), esp: ler("planner_espaco", "pessoal") === "trabalho" ? "trabalho" : "pessoal", B: null, etq: "", busca: "", col: ler("planner_col", "diaria"), tela: ler("planner_tela", "quadro") === "agenda" ? "agenda" : "quadro", filtro: { habito: "", diaria: "", afazer: "" }, aberto: new Set(), apres: apresLigada(), D: null, saindo: new Set() };
   const CFG = window.PLANNER_CONFIG || {}, NOME = CFG.nome || "Meu Planner";
   const mapa = l => /^https?:\/\//i.test(l) ? { u: l, n: /meet|zoom|teams/i.test(l) ? "Entrar na reunião" : "Abrir link" } : { u: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(l), n: l };
 
@@ -162,14 +162,21 @@
     }
     return `<article class="pt ${cls}" data-id="${t.id}" draggable="true">${esq}<div class="pt-c"><h3 data-edita="${t.id}" tabindex="0" role="button">${esc(t.titulo)}</h3>${ciclo}${notasHtml(t, cont)}${extra}${meio}${info.length || et.length ? `<div class="pt-pe">${info.join("")}${et.map(([n, c]) => `<span class="pt-et cor${c}">${esc(n)}</span>`).join("")}</div>` : ""}</div>${dir}</article>`;
   }
+  /** O que as duas telas têm no alto: avisos, tarefas de exemplo, cartão do título (com a gatinha) e o filtro ligado. */
+  function topo(tit, resumo) {
+    const nomeE = S.etq === "-" ? "Sem tema" : S.etqs.find(e => e.id === S.etq)?.nome;
+    return `<div id="avisos" class="avisos" role="status"></div>${S.apres ? `<div class="aviso leve pq-ap">Tarefas de exemplo, nada é salvo. <button type="button" class="pt-mais" data-apres>Voltar às minhas</button></div>` : ""}<div class="pagehd"><div><h1>${tit}</h1><p>${resumo}</p></div>${S.etq || S.busca ? `<button type="button" class="btn ghost small" data-limpa>${esc([nomeE, S.busca && `“${S.busca}”`].filter(Boolean).join(" · "))} ✕</button>` : ""}</div>`;
+  }
+  const irTela = k => { S.tela = k; guardar("planner_tela", k); };
   function pintar() {
-    if (!S.D) return; 
+    if (!S.D) return; if (S.levando) { S.repinta = true; return; }   // no meio de um arraste a tela não muda; pinta ao soltar
+    if (S.tela === "agenda" && AG) { AG.pintar(); S.toque = null; menu(); return avisos(); }
     const at0 = document.activeElement, dono = at0?.closest?.("#app") && !at0.dataset.novo && ["mais", "menos", "tira", "feito", "item", "abre", "edita", "filtro"].map(k => at0.dataset[k] && `[data-${k}="${CSS.escape(at0.dataset[k])}"]`).find(Boolean); const h = S.hoje, dv = S.D.tarefas.filter(t => t.tipo === "diaria" && rotVence(t, h)), fd = dv.filter(t => feitaEm(t, h)).length, at = S.D.tarefas.filter(t => t.tipo === "afazer" && !t.concluida_em && t.prazo && t.prazo <= h).length;
     const data = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(rotDt(h));
     const resumo = [dv.length ? `${fd} de ${dv.length} diária${dv.length === 1 ? " feita" : "s feitas"}` : "", at ? `${at} afazer${at === 1 ? "" : "es"} para hoje ou atrasado${at === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "Nada marcado para hoje.";
     const foco = document.activeElement?.dataset?.novo, txt = foco ? document.activeElement.value : "";
-    const rasc = Object.fromEntries($$("[data-novo]").map(i => [i.dataset.novo, i.value])), nomeE = S.etq === "-" ? "Sem tema" : S.etqs.find(e => e.id === S.etq)?.nome;
-    $("#app").innerHTML = `<div id="avisos" class="avisos" role="status"></div>${S.apres ? `<div class="aviso leve pq-ap">Tarefas de exemplo, nada é salvo. <button type="button" class="pt-mais" data-apres>Voltar às minhas</button></div>` : ""}<div class="pagehd"><div><h1>${data[0].toUpperCase() + data.slice(1)}</h1><p>${resumo}</p></div>${S.etq || S.busca ? `<button type="button" class="btn ghost small" data-limpa>${esc([nomeE, S.busca && `“${S.busca}”`].filter(Boolean).join(" · "))} ✕</button>` : ""}</div>
+    const rasc = Object.fromEntries($$("[data-novo]").map(i => [i.dataset.novo, i.value]));
+    $("#app").innerHTML = `${topo(data[0].toUpperCase() + data.slice(1), resumo)}
       <div class="pq" data-col="${S.col}">${Object.entries(TIPOS).map(([k, T]) => { const L = daColuna(k); return `<section class="pq-col" data-tipo="${k}"><div class="pq-hd"><h2>${T.n}</h2><div class="pq-fs" role="group" aria-label="Filtrar ${T.n}">${T.f.map(([v, n]) => `<button type="button" class="${S.filtro[k] === v ? "on" : ""}" data-filtro="${k}|${v}">${n}</button>`).join("")}</div></div>
         <div class="pq-novo"><input type="text" data-novo="${k}" placeholder="${T.novo}" maxlength="200" autocomplete="off" enterkeyhint="done" value="${esc(rasc[k] || "")}"><button type="button" data-novo-abre="${k}" aria-label="${T.novo} com detalhes">${MAIS}</button></div>
         <div class="pq-li">${L.map(cartao).join("") || `<p class="pq-vz"><img src="vazio.svg" alt="" class="gatinho">${S.busca || S.etq ? "Nada com esse filtro." : S.filtro[k] ? "Nada aqui." : S.D.tarefas.some(t => t.tipo === k && !(k === "afazer" && t.concluida_em)) ? (k === "diaria" ? "Nenhuma diária para hoje." : "Tudo feito.") : T.vazio}</p>`}</div></section>`; }).join("")}</div>`;
@@ -181,8 +188,8 @@
     // no celular (duas colunas) o tema com outros dentro ocupa a linha toda e o próximo começa linha nova
     const T = temas(), gr = (id, nv) => { if (nv || !id) return ""; const k = T.findIndex(x => x.e.id === id); return k >= 0 && T[k + 1]?.n ? " pai" : (k > 0 ? T[k - 1].n : id === "-" && T[T.length - 1]?.n) ? " nl" : ""; };
     const a = (id, nome, nv) => `<a href="#" data-etq="${id}" class="${S.etq === id ? "on" : ""}${nv ? " sub" : ""}${gr(id, nv)}${id && id !== "-" ? " tem-ini" : ""}" title="${esc(nome)}"><svg viewBox="0 0 24 24" aria-hidden="true"${id && id !== "-" ? ` class="cor${corEtq(id)}"` : ""}>${id ? `<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.5" cy="8.5" r="1"/>` : `<path d="M3 5h6l7 7-6 6-7-7zM12 5h1l7.5 7.5-5 5"/>`}</svg><b class="pq-ini${id && id !== "-" ? " cor" + corEtq(id) : ""}" aria-hidden="true">${esc(id && id !== "-" ? nome.slice(0, 2) : "")}</b><span class="lbl">${esc(nome)}</span><i class="pq-n lbl">${n(id)}</i></a>`;
-    $("#nav").innerHTML = `<a href="vida/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10L4 4l5 3h6l5-3-1 6c1 6-3 10-7 10s-8-4-7-10zM9 12v1M15 12v1"/></svg><span class="lbl">Vida da Ilania</span></a><div class="navgrp" aria-hidden="true">Temas</div>${a("", "Todos")}${T.map(({ e, n: nv }) => a(e.id, e.nome, nv)).join("")}${sem && S.etqs.length ? a("-", "Sem tema") : ""}<a href="#" data-etq-edita><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="lbl">Editar temas</span></a><a href="#" data-apres><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2 5.500L19.500 12 14 14.500 12 20l-2-5.500L4.500 12 10 9.500z"/></svg><span class="lbl">${S.apres ? "Voltar às minhas tarefas" : "Ver tarefas de exemplo"}</span></a>${S.apres || !API.configurada() ? "" : `<a href="#" data-sai><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h10M17 8.500l3.500 3.500-3.500 3.500"/></svg><span class="lbl">Sair deste aparelho</span></a>`}`;
-    $$("#tabbar [data-col]").forEach(b => b.classList.toggle("on", b.dataset.col === S.col)); $$("[data-ir-etq]").forEach(b => b.classList.toggle("on", !!S.etq));
+    $("#nav").innerHTML = `<a href="vida/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10L4 4l5 3h6l5-3-1 6c1 6-3 10-7 10s-8-4-7-10zM9 12v1M15 12v1"/></svg><span class="lbl">Vida da Ilania</span></a>${[["quadro", "Planner", `<rect x="3" y="4" width="5" height="16" rx="1.500"/><rect x="9.500" y="4" width="5" height="11" rx="1.500"/><rect x="16" y="4" width="5" height="14" rx="1.500"/>`], ["agenda", "Agenda", `<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>`]].map(([k, n, d]) => `<a href="#" data-tela="${k}" class="${S.tela === k ? "on" : ""}" title="${n}"${S.tela === k ? ` aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg><span class="lbl">${n}</span></a>`).join("")}<div class="navgrp" aria-hidden="true">Temas</div>${a("", "Todos")}${T.map(({ e, n: nv }) => a(e.id, e.nome, nv)).join("")}${sem && S.etqs.length ? a("-", "Sem tema") : ""}<a href="#" data-etq-edita><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="lbl">Editar temas</span></a><a href="#" data-apres><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2 5.500L19.500 12 14 14.500 12 20l-2-5.500L4.500 12 10 9.500z"/></svg><span class="lbl">${S.apres ? "Voltar às minhas tarefas" : "Ver tarefas de exemplo"}</span></a>${S.apres || !API.configurada() ? "" : `<a href="#" data-sai><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h10M17 8.500l3.500 3.500-3.500 3.500"/></svg><span class="lbl">Sair deste aparelho</span></a>`}`;
+    $$("#tabbar [data-col]").forEach(b => b.classList.toggle("on", S.tela === "quadro" && b.dataset.col === S.col)); $$("#tabbar [data-tela]").forEach(b => b.classList.toggle("on", S.tela === b.dataset.tela)); $$("[data-ir-etq]").forEach(b => b.classList.toggle("on", !!S.etq));
   }
 
   // ------------------------------------------------------------------ relógio e avisos de horário
@@ -205,7 +212,7 @@
   }
   let minuto = ""; function tique() {
     const [h, m, s] = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date()).split(":"), r = $("#relogio"), hm = h + ":" + m;
-    $("small", r).textContent = s; if (hm === minuto) return; minuto = hm; $("b", r).textContent = hm; r.dateTime = hm; $(".ph", r).setAttribute("transform", `rotate(${(h % 12) * 30 + m / 2} 12 12)`); $(".pm", r).setAttribute("transform", `rotate(${m * 6} 12 12)`); $("#travaHora").textContent = hm; if (!virou()) avisos();
+    $("small", r).textContent = s; if (hm === minuto) return; minuto = hm; $("b", r).textContent = hm; r.dateTime = hm; $(".ph", r).setAttribute("transform", `rotate(${(h % 12) * 30 + m / 2} 12 12)`); $(".pm", r).setAttribute("transform", `rotate(${m * 6} 12 12)`); $("#travaHora").textContent = hm; if (!virou()) { avisos(); if (S.D && S.tela === "agenda") AG?.agora(); }
   }
 
   // ------------------------------------------------------------------ janelas e avisos
@@ -324,7 +331,7 @@
         if (b.deOcc) { const m = S.D.tarefas.find(y => y.id === b.deOcc.id), v = m?.excecoes || "", c = criar("tarefas", { tipo, ordem: Number(m?.ordem) || 0, ...reg, choque_ok: reg.hora === b.hora && reg.prazo === b.prazo ? b.choque_ok : "", concluida_em: b.deOcc.feita ? new Date().toISOString() : "" }); if (m) atualizar("tarefas", m.id, { excecoes: comExc(v, b.deOcc.occ) }); fecharModal(); pintar(); return toast(`Mudou só em ${ddmm(b.deOcc.occ)}.`, { acao: "Desfazer", fn: () => { excluir("tarefas", c.id); if (m) atualizar("tarefas", m.id, { excecoes: v }); pintar(); } }); }
         if (t) atualizar("tarefas", id, reg); else mostrar(criar("tarefas", { tipo, ordem: Math.min(0, ...S.D.tarefas.map(y => Number(y.ordem) || 0)) - 1, ...reg }));
         const d = tipo === "habito" ? "" : tipo === "afazer" ? reg.prazo : rotProximas(reg, S.hoje, 1)[0] || "", on = d && `${d === S.hoje ? "hoje" : d === rotMais(S.hoje, 1) ? "amanhã" : ROT_DIAS[rotDow(d)].replace("sab", "sáb") + " " + ddmm(d)}${reg.hora ? " às " + reg.hora : ""}`;
-        fecharModal(); S.col = tipo; pintar(); toast((t ? "Salvo" : `${T.um[0].toUpperCase() + T.um.slice(1)} ${tipo === "diaria" ? "criada" : "criado"}`) + (on ? `: ${on}.` : "."));
+        fecharModal(); S.col = tipo; pintar(); toast((t ? "Salvo" : `${T.um[0].toUpperCase() + T.um.slice(1)} ${tipo === "diaria" ? "criada" : "criado"}`) + (on ? `: ${on}.` : "."), AG && d && !(S.tela === "agenda" && AG.mostra(d)) ? { acao: "Ver na agenda", fn: () => { irTela("agenda"); AG.ir(d); window.scrollTo({ top: 0 }); } } : undefined);
       }
     };
     if (!t && matchMedia("(min-width:701px)").matches) $("#pTit").focus();
@@ -382,7 +389,7 @@
   let vendoT; ["click", "keydown"].forEach(ev => window.addEventListener(ev, e => {
     if (travada()) { if (!e.target.closest?.("#trava") && e.key !== "Tab") { e.preventDefault(); e.stopImmediatePropagation(); if (ev === "keydown") $("#iTrava").focus(); } return; }
     if (ev !== "click" || !raizH.classList.contains("nevoa") || !matchMedia("(hover: none)").matches) return;
-    const c = e.target.closest?.(".pt, .av, #nav a.tem-ini"); if (!c || c.classList.contains("vendo")) return; e.preventDefault(); e.stopImmediatePropagation(); $$(".vendo").forEach(x => x.classList.remove("vendo")); c.classList.add("vendo"); clearTimeout(vendoT); vendoT = setTimeout(() => c.classList.remove("vendo"), 6000);
+    const c = e.target.closest?.(".pt, .av, .agd-ev, #nav a.tem-ini"); if (!c || c.classList.contains("vendo")) return; e.preventDefault(); e.stopImmediatePropagation(); $$(".vendo").forEach(x => x.classList.remove("vendo")); c.classList.add("vendo"); clearTimeout(vendoT); vendoT = setTimeout(() => c.classList.remove("vendo"), 6000);
   }, true));
   window.addEventListener("storage", e => { if (e.key === "planner_trava") { if (e.newValue === "1") { raizH.classList.add("travada"); $("#iTrava").value = ""; } else raizH.classList.remove("travada"); } if (e.key === "planner_nevoa") nevoa(e.newValue === "1"); });
 
@@ -402,8 +409,10 @@
     if (e.target.id === "modal") return fecharModal();
     if (!S.D) return;
     if (q("[data-apres]")) { e.preventDefault(); $("#nav").classList.remove("open"); S.apres = !S.apres; guardar("planner_apres", S.apres ? "1" : "0"); window.__APRES = S.apres; S.etq = ""; S.busca = ""; $("#pBusca").value = ""; carregar(); return toast(S.apres ? "Mostrando tarefas de exemplo" : "Suas tarefas de volta"); }
+    if (q("#tabbar [data-novo-abre]") && S.tela === "agenda" && AG) return AG.novoAtual();
     if (x = q("[data-novo-abre]")) { const i = $(`[data-novo="${x.dataset.novoAbre}"]`), v = i?.value.trim() || ""; if (i) i.value = ""; const tp = x.dataset.novoAbre === "atual" ? S.col : x.dataset.novoAbre; return editar(null, { tipo: tp, titulo: tp === "habito" ? v : rotTitulo(v), etiquetas: v && tp !== "habito" ? rotEtiquetas(v, S.etqs).join(";") : "" }); }
-    if (x = q("#tabbar [data-col]")) { S.col = x.dataset.col; guardar("planner_col", S.col); pintar(); return window.scrollTo({ top: 0 }); }
+    if (x = q("[data-tela]")) { e.preventDefault(); $("#nav").classList.remove("open"); irTela(x.dataset.tela); pintar(); return window.scrollTo({ top: 0 }); }
+    if (x = q("#tabbar [data-col]")) { irTela("quadro"); S.col = x.dataset.col; guardar("planner_col", S.col); pintar(); return window.scrollTo({ top: 0 }); }
     if (x = q("[data-etq]")) { e.preventDefault(); S.etq = S.etq === x.dataset.etq ? "" : x.dataset.etq; $("#nav").classList.remove("open"); return pintar(); }
     if (q("[data-etq-edita]")) { e.preventDefault(); $("#nav").classList.remove("open"); return editarEtiquetas(); }
     if (q("[data-limpa]")) { S.etq = ""; S.busca = ""; $("#pBusca").value = ""; return pintar(); }
@@ -444,7 +453,7 @@
   document.addEventListener("dragend", () => { alvo(null); if (!arr) return; if (arr.para || !podeArr(arr.tp)) { const a = arr; arr = null; return a.para ? levar(a.id, a.para) : pintar(); } const ids = $$(`.pq-col[data-tipo="${arr.tp}"] .pt`).map(c => c.dataset.id), k = ids.indexOf(arr.id), o = i => ids[i] ? Number(S.D.tarefas.find(t => t.id === ids[i]).ordem) || 0 : null, a = o(k - 1), d = o(k + 1), id = arr.id; arr = null; if (a == null && d == null) return pintar(); let v = a == null ? d - 1 : d == null ? a + 1 : (a + d) / 2; if (a != null && d != null && !(a < d)) { ids.forEach((x, i) => { if ((Number(S.D.tarefas.find(t => t.id === x).ordem) || 0) !== i) atualizar("tarefas", x, { ordem: i }); }); return pintar(); } if (v !== (Number(S.D.tarefas.find(t => t.id === id).ordem) || 0)) atualizar("tarefas", id, { ordem: v }); pintar(); });
   // virou o dia ou voltou para a tela: recomeça as diárias e busca o que mudou em outro aparelho
   const virou = () => { if (hojeSP() === S.hoje) return false; S.hoje = hojeSP(); if (S.D) { pintar(); sincronizar(true); } return true; };
-  const fresco = s => { if (!document.hidden && !virou() && Date.now() - (S.sinc || 0) > s * 1000 && $("#modal").hidden && !arr) sincronizar(true); };
+  const fresco = s => { if (!document.hidden && !virou() && Date.now() - (S.sinc || 0) > s * 1000 && $("#modal").hidden && !arr && !S.levando) sincronizar(true); };
   setInterval(() => fresco(90), 30000); document.addEventListener("visibilitychange", () => fresco(15)); window.addEventListener("focus", () => fresco(15));
   // outra aba deste navegador mudou algo: usa o que ela guardou
   window.addEventListener("storage", e => { if (S.apres || (e.key !== "planner_chave" && e.key !== null)) return; if (!API.configurada()) entrada(); else if (document.body.classList.contains("entrada")) carregar(); });   // saiu ou entrou em outra aba
@@ -484,6 +493,8 @@
     if (!API.configurada()) return entrada();
     const c = ler("planner_cache", null); if (c?.D?.tarefas) { abrirDados(c.D); pintar(); } else { semDados(); esqueleto(); } await sincronizar(!!c);
   }
+  // ------------------------------------------------------------------ agenda (agenda.js): a mesma lista de cards, em dias e horas
+  const AG = window.PlannerAgenda?.({ S, $, $$, esc, ddmm, ler, guardar, horaSP, vib, passa, corDe, feitaEm, itensFeitosEm, regs, lista, comExc, criar, atualizar, excluir, marcar, pintar, topo, editar, abrirModal, fecharModal, toast, solta: () => { if (S.repinta) { S.repinta = false; pintar(); } } });
   nevoa(raizH.classList.contains("nevoa")); if (travada()) $("#iTrava").focus(); tique(); setInterval(tique, 1000); document.title = NOME; $$(".brand-nome").forEach(b => { b.textContent = NOME; });
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   carregar();

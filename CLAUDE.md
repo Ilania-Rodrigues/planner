@@ -16,8 +16,9 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 | `api.js` | conversa com a planilha e guarda a chave interna no aparelho |
 | `fila.js` | gravações ficam no aparelho até a planilha confirmar (funciona sem internet) |
 | `rotina.js` | cálculo das repetições (funções puras) |
+| `agenda.js`, `agenda.css` | a Agenda: outra visão dos mesmos cards (dia, semana, mês) |
 | `sw.js` | cópia do site para abrir rápido e sem internet |
-| `teste/` | planilha simulada (`servidor.js`) e teste completo (`testar.py`) |
+| `teste/` | planilha simulada (`servidor.js`) teste completo (`testar.py`) e da Agenda (`agenda.py`) |
 
 ## Os sites irmãos
 | Pasta | O que é |
@@ -63,6 +64,14 @@ Trocar de lado pede a senha toda vez (`pedirTroca`), conferida na planilha. É u
 ## Levar um card para outra coluna
 Pedido da dona. `levar(id, para)` em `app.js` troca só o `tipo` do mesmo registro: `id` e histórico ficam, e lista, horário e dias continuam guardados mesmo quando a coluna nova não mostra. Três caminhos: arrastar para a coluna, segurar e soltar no nome dela na barra de baixo (celular) e "Fica em" no editor. Vira diária de todo dia, a não ser que já tenha tido dias escolhidos. Ciclo não sai dos Afazeres (é o mesmo dos Estudos). Nunca leva de Pessoal para Trabalho.
 
+## Agenda
+Pedido da dona (27/12/2026), a partir de uma receita que ela mandou. **Um card só, duas telas**: não existe tabela de eventos. `agenda.js` recebe as funções do `app.js` (objeto `P`) e só lê `S.D`; a tela aberta fica em `S.tela` (`quadro` ou `agenda`).
+- Diárias entram nos dias em que vencem; afazeres, só com data. Hábito e ciclo não entram. O Mês não mostra diárias. A semana são 7 dias a partir de hoje; em tela estreita vira lista.
+- Choque de horário só avisa. "Já sei" grava o id do outro em `choque_ok`. Pessoal e Trabalho nunca se comparam: choque entre os dois lados não é avisado, de propósito.
+- Arrastar: mouse na hora, dedo segurando 380 ms, sempre com Desfazer. Durante o arraste `S.levando` segura a tela (`pintar` espera). Card que se repete pergunta "só este / este e os próximos / todos" e só oferece o que não perde o que já foi feito (`repetida`, `novaRegra`).
+- Diária de dia futuro não tem caixinha.
+- Visual aprovado por ela sem esboço: "com a nossa cara". A patinha rosa marca a hora de agora.
+
 ## Ciclo (fila que anda sozinha)
 Afazer com `repete = "ciclo"`: `checklist` é a fila, a vez é do primeiro item não feito (`daVez`), concluir passa para o próximo (`andar`), "pular" manda para o fim e, ao fechar a fila, zera e soma uma volta em `meta`. Não precisou de coluna nova.
 
@@ -76,7 +85,7 @@ Cadeado (`travar`): classe `travada` no `<html>`, aplicada em `tema.js` antes de
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/estudos.py` e `python3 teste/flashcards.py`, e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/agenda.py`, `python3 teste/estudos.py` e `python3 teste/flashcards.py`, e enviar para a `main`.
 - **Codigo.gs**: editar aqui, testar e enviar para a `main`; o Actions publica na mesma implantação. **Não editar no editor do Apps Script.**
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
 
