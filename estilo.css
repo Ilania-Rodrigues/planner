@@ -3503,3 +3503,11 @@ html.nevoa :is(.pt,.av,#nav a.tem-ini):is(.vendo,:focus-visible,:has(:focus-visi
 .pe-fica{margin:0 0 12px}.pe-fica .mut{display:block;font-size:12px;margin-bottom:6px}.pe-fica .ag-tipo{margin:0}
 html.escuro .toast .t-acao{color:#0f1b3d}
 .toast{width:max-content;max-width:min(92vw,460px);box-sizing:border-box}
+/* bolinhas do hábito: verde fez, vermelha não fez. A forma também muda (a vermelha tem um tracinho), para não depender só da cor */
+:root{--bola:#2e9e5b;--bolan:#e2566f}html.escuro{--bola:#4fc27e;--bolan:#ff8299}
+.pt-pontos{flex-wrap:wrap;align-items:center}.pt-pontos i{width:13px;height:13px;box-sizing:border-box}.pt-pontos i.on{background:var(--bola);border-color:var(--bola)}.pt-pontos i.off,.pt-dias .off{background:var(--bolan);border-color:var(--bolan)}.pt-pontos i.off{background:linear-gradient(var(--card),var(--card)) center/7px 2px no-repeat var(--bolan)}.pt-pontos u{background:var(--bola)}.pt-pontos em{font-style:normal;font-size:12.5px;color:var(--mut)}
+.pt-dias{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;margin-bottom:3px}.pt-dias button{position:relative;width:29px;height:29px;padding:0;border-radius:50%;border:1.8px solid color-mix(in srgb,var(--mut) 45%,transparent);background:none;color:var(--mut);font:600 13px/1 Fredoka,Figtree,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}.pt-dias button::after{content:"";position:absolute;inset:-7px -4px}
+.pt-dias .on{background:var(--bola);border-color:var(--bola)}.pt-dias :is(.on,.off){color:#fff}html.escuro .pt-dias :is(.on,.off){color:#10202f}.pt-dias .off{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}.pt-dias button:disabled{opacity:.55;cursor:default;border-style:dashed}.pt-dias .hj{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--brand)}html.escuro .pt-dias .hj{box-shadow:0 0 0 2px #132034,0 0 0 4px var(--ouro)}
+.pt-dias.mes{display:grid;grid-template-columns:repeat(auto-fill,25px);gap:5px}.pt-dias.mes button{width:25px;height:25px;font-size:11.5px}.pt-dias.mes button::after{inset:-3px}
+#pContaB .ag-tipo{align-items:center;margin:0 0 6px}#pContaB .ag-tipo .mut{font-size:13.5px;margin-right:4px}#pContaB .pe-prev{margin:0 0 10px}
+.pt-dias:not(.mes){display:grid;grid-template-columns:repeat(7,minmax(0,29px));gap:6px 5px}.pt-dias:not(.mes) button{width:100%;height:auto;aspect-ratio:1}

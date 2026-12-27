@@ -61,6 +61,13 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 
 Trocar de lado pede a senha toda vez (`pedirTroca`), conferida na planilha. É uma cortina de tela: os dois lados usam a mesma planilha e a mesma cópia no aparelho.
 
+## Bolinhas do hábito
+Regra combinada com ela (27/12/2026), igual para qualquer card com meta: **a meta cabe fazendo uma vez por dia?** (`rotCabe`, `rotConta`, `rotBolinhas` em `rotina.js`)
+- **Cabe: por dia.** Uma bolinha por dia do período (academia 5x na semana = 7 bolinhas, de segunda a domingo). Verde fez, vermelha não fez; o − pinta o dia. Cada dia tem uma marca só, a última vale (`porDia` manda a diferença). O card diz quantos dias ainda pode faltar. Dia sem marcar nunca vira falta sozinho. Tocar na bolinha corrige qualquer dia que já passou.
+- **Não cabe: por vez.** Uma bolinha por vez (8 copos). O − põe uma vermelha a mais no fim, sem tomar lugar.
+- Coluna `conta` (`dia`, `vez` ou vazio = a regra escolhe); no editor, "Contar por dia / por vez" só aparece quando os dois servem.
+- Sem meta: só o número.
+
 ## Levar um card para outra coluna
 Pedido da dona. `levar(id, para)` em `app.js` troca só o `tipo` do mesmo registro: `id` e histórico ficam, e lista, horário e dias continuam guardados mesmo quando a coluna nova não mostra. Três caminhos: arrastar para a coluna, segurar e soltar no nome dela na barra de baixo (celular) e "Fica em" no editor. Vira diária de todo dia, a não ser que já tenha tido dias escolhidos. Ciclo não sai dos Afazeres (é o mesmo dos Estudos). Nunca leva de Pessoal para Trabalho.
 

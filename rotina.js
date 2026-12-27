@@ -39,6 +39,17 @@ function rotContador(t, regs, hoje) {
   const r = t.zera || "diaria", ini = r === "semanal" ? rotMais(hoje, -((rotDow(hoje) + 6) % 7)) : r === "mensal" ? hoje.slice(0, 8) + "01" : hoje;
   return regs.reduce((a, x) => x.data >= ini && x.data <= hoje ? { mais: a.mais + (Number(x.mais) || 0), menos: a.menos + (Number(x.menos) || 0) } : a, { mais: 0, menos: 0 });
 }
+/** Período do hábito: primeiro dia e quantos dias tem. */
+const rotPeriodo = (t, hoje) => t.zera === "semanal" ? { ini: rotMais(hoje, -((rotDow(hoje) + 6) % 7)), n: 7 } : t.zera === "mensal" ? { ini: hoje.slice(0, 8) + "01", n: rotUlt(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7))) } : { ini: hoje, n: 1 };
+/** A meta cabe fazendo uma vez por dia? Cabe: conta por "dia" (academia 5x na semana). Não cabe: por "vez" (8 copos por dia). t.conta = o que a dona escolheu; só vale se couber. */
+const rotCabe = t => (Number(t.meta) || 0) <= ({ semanal: 7, mensal: 31 }[t.zera] || 1), rotConta = t => rotCabe(t) && t.conta !== "vez" ? "dia" : "vez";
+/** Estado das bolinhas de um hábito com meta. dia: "on" (fez), "off" (não fez) ou "". folga = quantos dias ainda pode faltar (negativo: não dá mais). */
+function rotBolinhas(t, regs, hoje) {
+  const c = rotContador(t, regs, hoje), modo = rotConta(t), m = Number(t.meta) || 0; if (modo === "vez") return { modo, meta: m, feitos: c.mais, faltas: c.menos };
+  const p = rotPeriodo(t, hoje), R = new Map(regs.map(r => [r.data, r])), dias = Array.from({ length: p.n }, (_, i) => { const d = rotMais(p.ini, i), r = R.get(d); return { d, st: d > hoje || !r ? "" : Number(r.mais) > 0 ? "on" : Number(r.menos) > 0 ? "off" : "" }; });
+  const n = st => dias.filter(x => x.st === st).length, meta = Math.min(m, p.n), feitos = n("on"), resta = dias.filter(x => !x.st && x.d >= hoje).length;
+  return { modo, meta, feitos, faltas: n("off"), folga: feitos + resta - meta, vazios: dias.filter(x => !x.st && x.d < hoje).length, dias };
+}
 const rotLista = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " e " + a[a.length - 1];
 /** Repetição em português: "seg a sex", "todo dia 10", "segunda terça do mês"… */
 function rotTexto(t) {
@@ -90,4 +101,4 @@ function rotChoques(itens) {
   L.forEach((a, k) => { for (let m = k + 1; m < L.length && L[m].ini < a.fim; m++) { const b = L[m]; if (a.id !== b.id) out.push({ a, b, ini: b.ini, fim: Math.min(a.fim, b.fim), sabido: sabe(a, b) || sabe(b, a) }); } });
   return out;
 }
-if (typeof module !== "undefined") module.exports = { rotUltimoDia, rotNoDia, rotChoques, rotMin, rotHm, rotVence, rotProximas, rotSequencia, rotContador, rotTexto, rotEtiquetas, rotTitulo, rotDoses, rotMais };
+if (typeof module !== "undefined") module.exports = { rotUltimoDia, rotNoDia, rotChoques, rotMin, rotHm, rotVence, rotProximas, rotSequencia, rotContador, rotTexto, rotEtiquetas, rotTitulo, rotDoses, rotMais, rotConta, rotCabe, rotBolinhas };
