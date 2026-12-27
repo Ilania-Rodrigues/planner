@@ -1,8 +1,8 @@
 // Guarda os arquivos do site (nunca os dados) para abrir na hora, mesmo com internet fraca. Rede primeiro; se passar de 2,5 s, usa a cópia.
 // Ao mudar qualquer arquivo do site, troque a versão.
-const VERSAO = "planner-9";
+const VERSAO = "planner-10";
 const ARQS = ["./", "index.html", "estilo.css", "config.js", "tema.js", "api.js", "fila.js", "rotina.js", "app.js", "manifest.webmanifest", "icone.svg", "icone-192.png", "logo.svg", "logo-escuro.svg", "gatos.svg", "espia.svg", "vazio.svg", "fredoka-latin.woff2", "figtree-latin.woff2", "figtree-latin-ext.woff2",
-  "comum.css", "vida/", "vida/vida.css", "vida/vida.js", "vida/titulo.svg", "vida/titulo-escuro.svg", "vida/gata-secretaria.svg", "vida/gata-estudante.svg", "vida/gata-viajante.svg", "estudos/", "estudos/estudos.css", "estudos/estudos.js", "viagens/"];
+  "comum.css", "vida/", "vida/vida.css", "vida/vida.js", "vida/titulo.svg", "vida/titulo-escuro.svg", "vida/gata-estudante.svg", "vida/gata-financas.svg", "vida/gatas.css", "estudos/", "estudos/estudos.css", "estudos/estudos.js", "financas/"];
 self.addEventListener("install", e => e.waitUntil((async () => { const c = await caches.open(VERSAO); await Promise.all(ARQS.map(u => c.add(new Request(u, { cache: "reload" })).catch(() => null))); await self.skipWaiting(); })()));
 self.addEventListener("activate", e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith("planner-") && k !== VERSAO) await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener("fetch", e => {

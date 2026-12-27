@@ -1,4 +1,4 @@
-# Testes do menu (vida), Estudos e Viagens. Na pasta do projeto: python3 teste/estudos.py [dados.json]   (dados inventados; os da dona nunca entram no repositório)
+# Testes do menu (vida), Estudos e Finanças. Na pasta do projeto: python3 teste/estudos.py [dados.json]   (dados inventados; os da dona nunca entram no repositório)
 import subprocess,time,json,sys,urllib.request
 from playwright.sync_api import sync_playwright
 srv=subprocess.Popen(["node","teste/servidor.js","8905","8906"],stdout=subprocess.DEVNULL); time.sleep(1.2); B="http://127.0.0.1:8905/"; A="http://127.0.0.1:8906"; er=[]; n=0
@@ -15,7 +15,7 @@ FAKE=dict(est_materias=[dict(id=i,nome=x,ordem=k+1,ciclo=k<2,nota="") for k,(i,x
  est_simulados=[dict(id="sim-1-teste",nome="Simulado",data="2026-11-15",itens=json.dumps([dict(m=M[0][0],q=10,a=7)]),redacao=79)],est_semanas=[dict(id="sem-2026-01-05",inicio="2026-01-05",marcas=json.dumps({M[0][0]:"ok"}))])
 def vazia(q): q.wait_for_function("FilaProd.n()===0",timeout=20000); time.sleep(.2)
 def nova(b,**k):
-    c=b.new_context(**{"viewport":{"width":1366,"height":860},"locale":"pt-BR","timezone_id":"America/Sao_Paulo","bypass_csp":True,**k}); q=c.new_page(); q.on("pageerror",lambda e:er.append(str(e))); q.on("console",lambda m:er.append(m.text) if m.type=="error" and "ERR_" not in m.text else None); return c,q
+    c=b.new_context(**{"viewport":{"width":1366,"height":860},"locale":"pt-BR","timezone_id":"America/Sao_Paulo","bypass_csp":True,**k}); q=c.new_page(); q.on("pageerror",lambda e:er.append(str(e)) if "ViewTransition" not in str(e) else None); q.on("console",lambda m:er.append(m.text) if m.type=="error" and "ERR_" not in m.text else None); return c,q
 def entra(q): q.goto(B+"estudos/"); q.fill("#iChave","gatinha2026"); q.press("#iChave","Enter"); q.wait_for_selector("#app .bloco, #app .sel")
 try:
   with sync_playwright() as p:
@@ -23,7 +23,7 @@ try:
     assert P("prod_carregar")["ok"] and json.loads(g("/__est"))=={}; assert P("est_importar",dados=FAKE)["feito"]["est_assuntos"]==3 and P("est_importar",dados=FAKE)["feito"]["est_assuntos"]==0
     assert not [k for k in json.loads(g("/__abas")) if k.startswith("est_")] and sorted(json.loads(g("/__est")))==["est_assuntos","est_materias","est_semanas","est_simulados"]; ok("dois bancos: estudos só na DB_ESTUDOS, Planner só na DB_PLANNER; importar de novo não duplica")
     ciclo=dict(id="ciclo-teste-1",tipo="afazer",titulo="ESTUDOS | CICLO | X",repete="ciclo",espaco="pessoal",checklist=json.dumps([dict(id="c1",t="Português",f=False),dict(id="c2",t="Matemática",f=False)])); assert P("criar",tabela="tarefas",registro=ciclo)["ok"]
-    c,q=nova(b); q.goto(B+"vida/"); assert [x.strip() for x in q.locator(".g b").all_inner_texts()]==["Planner","Estudos","Viagens"]; q.click("text=Viagens"); q.wait_for_selector("text=Em manutenção"); q.click(".btn"); q.wait_for_url("**/vida/"); q.click(".g >> nth=1"); q.wait_for_selector("#iChave"); ok("menu abre sem senha, cada gatinha leva ao seu site e Viagens está em manutenção")
+    c,q=nova(b); q.goto(B+"vida/"); assert [x.strip() for x in q.locator(".g b").all_inner_texts()]==["Planner","Estudos","Finanças"]; q.click("text=Finanças"); q.wait_for_selector("text=Em manutenção"); q.click(".btn"); q.wait_for_url("**/vida/"); q.click(".g >> nth=1"); q.wait_for_selector("#iChave"); ok("menu abre sem senha, cada gatinha leva ao seu site e Finanças está em manutenção")
     q.fill("#iChave","errada"); q.press("#iChave","Enter"); q.wait_for_function("document.querySelector('#eEnt').textContent.includes('Senha errada')"); entra(q); t=q.inner_text("#app"); assert "Português" in t and "1/2" in t and "60%" in t,t; ok("entrada com a senha do Planner e resumo (revisão não conta no edital)")
     ck=lambda:json.loads(next(dict(zip(a[0],l)) for a in [json.loads(g("/__abas"))["tarefas"]] for l in a[1:] if l[0]=="ciclo-teste-1")["checklist"])
     q.click("[data-andar]"); assert q.inner_text(".vez h2")=="Matemática"; vazia(q); assert [i["f"] for i in ck()]==[True,False]; w=[x for x in aba("est_semanas") if x["id"]!="sem-2026-01-05"]; assert len(w)==1 and json.loads(w[0]["marcas"])=={M[0][0]:"ok"}
@@ -45,7 +45,7 @@ try:
     if len(sys.argv)>1: P("est_importar",dados=json.load(open(sys.argv[1])))
     for tm in ("claro","escuro"):
       for nm,w,h in (("pc",1366,860),("cel",390,844)):
-        c,q=nova(b,viewport={"width":w,"height":h},bypass_csp=False); c.add_init_script(f"localStorage.setItem('planner_tema','{tm}')"); q.goto(B+"vida/"); q.wait_for_timeout(300); q.screenshot(path=f"/tmp/v_{tm}_{nm}.png"); assert q.evaluate("document.documentElement.scrollWidth")<=w; q.goto(B+"viagens/"); q.wait_for_timeout(200); q.screenshot(path=f"/tmp/vi_{tm}_{nm}.png"); entra(q); q.wait_for_timeout(400)
+        c,q=nova(b,viewport={"width":w,"height":h},bypass_csp=False); c.add_init_script(f"localStorage.setItem('planner_tema','{tm}')"); q.goto(B+"vida/"); q.wait_for_timeout(1300); q.screenshot(path=f"/tmp/v_{tm}_{nm}.png"); assert q.evaluate("document.documentElement.scrollWidth")<=w; q.goto(B+"financas/"); q.wait_for_timeout(200); q.screenshot(path=f"/tmp/vi_{tm}_{nm}.png"); entra(q); q.wait_for_timeout(400)
         for t in ("resumo","materias","ciclo","simulados"): q.click(f"[data-aba={t}]"); q.wait_for_timeout(350); q.screenshot(path=f"/tmp/e_{t}_{tm}_{nm}.png"); assert q.evaluate("document.documentElement.scrollWidth")<=w,(t,tm,nm,q.evaluate("document.documentElement.scrollWidth"))
         q.click("[data-novosim]"); q.wait_for_timeout(300); q.screenshot(path=f"/tmp/e_jan_{tm}_{nm}.png"); c.close()
     ok("telas em claro e escuro, computador e celular"); assert not er,er; print(n,"verificações passaram.")

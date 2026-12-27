@@ -3489,3 +3489,6 @@ html.nevoa :is(.pt,.av,#nav a.tem-ini):is(.vendo,:focus-visible,:has(:focus-visi
 /* ---------------------------------------------------------------- ciclo */
 .pt-ciclo{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;margin:8px 0 6px;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--brand) 13%,var(--card))}
 .pt-ciclo small{grid-column:1/-1;font-size:12px;color:var(--mut)}.pt-ciclo b{grid-column:1/-1;font:600 19px/1.25 Fredoka,Figtree,sans-serif;overflow-wrap:anywhere}.pt-ciclo span{font-size:13px;color:var(--mut);overflow-wrap:anywhere}.pt-ciclo .pt-mais{margin:0;min-height:28px}
+
+/* passagem suave entre os sites */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}

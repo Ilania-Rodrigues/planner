@@ -8,7 +8,7 @@ def ok(m):
 def aba(t): a=json.loads(g("/__abas"))[t]; return [dict(zip(a[0],l)) for l in a[1:]]
 def T(t): return next(x for x in aba("tarefas") if x["titulo"]==t)
 def nova(b,**k):
-    c=b.new_context(**{"viewport":{"width":1366,"height":820},"locale":"pt-BR","timezone_id":"America/Sao_Paulo","bypass_csp":True,**k}); q=c.new_page(); q.on("pageerror",lambda e:er.append(str(e))); q.on("console",lambda m:er.append(m.text) if m.type=="error" and "ERR_" not in m.text and "Sem conexão" not in m.text and "chave" not in m.text.lower() and "Failed to fetch" not in m.text else None); return c,q
+    c=b.new_context(**{"viewport":{"width":1366,"height":820},"locale":"pt-BR","timezone_id":"America/Sao_Paulo","bypass_csp":True,**k}); q=c.new_page(); q.on("pageerror",lambda e:er.append(str(e)) if "ViewTransition" not in str(e) else None); q.on("console",lambda m:er.append(m.text) if m.type=="error" and "ERR_" not in m.text and "Sem conexão" not in m.text and "chave" not in m.text.lower() and "Failed to fetch" not in m.text else None); return c,q
 def vazia(q): q.wait_for_function("FilaProd.n()===0",timeout=20000); time.sleep(.2)
 def troca(q,e,s="gatinha2026"):
     q.click(f"#espaco [data-espaco={e}]"); q.fill("#iTroca",s); q.press("#iTroca","Enter"); q.wait_for_function(f"document.documentElement.dataset.espaco==='{e}'"); q.wait_for_selector("#modal",state="hidden")

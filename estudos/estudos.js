@@ -60,7 +60,7 @@
   function marcarSem(i, m, v) { const s = semana(i) || criar("est_semanas", { id: "sem-" + i, inicio: i, marcas: "{}" }), M = json(s.marcas, {}); if (v) M[m] = v; else delete M[m]; s.marcas = JSON.stringify(M); gravar("atualizar", { tabela: "est_semanas", id: s.id, campos: { marca: { [m]: v } } }); }
   const cartaoVez = () => {
     const v = S.D.ciclo && vez(); if (!v?.agora) return `<section class="bloco vez"><div><small>Ciclo</small><h2>Nenhum ciclo aberto</h2><p>Crie um afazer do tipo ciclo no Planner, com “estudos” no título, e ele aparece aqui.</p></div></section>`; const m = matNome(v.agora.t);
-    return `<section class="bloco vez"><img src="../vida/gata-estudante.svg" alt="" width="280" height="330"><div><small>Agora é a vez de</small><h2 class="seg">${esc(v.agora.t)}</h2><p class="seg">Depois: ${esc(v.depois.t)}</p></div><div class="vb"><button type="button" class="btn" data-andar>${TIC} Concluí</button><button type="button" class="btn ghost" data-pular>Pular</button>${m ? `<button type="button" class="btn ghost" data-mat="${m.id}">Abrir matéria</button>` : ""}</div></section>`;
+    return `<section class="bloco vez"><img src="../vida/gata-estudante.svg" alt="" width="212" height="258"><div><small>Agora é a vez de</small><h2 class="seg">${esc(v.agora.t)}</h2><p class="seg">Depois: ${esc(v.depois.t)}</p></div><div class="vb"><button type="button" class="btn" data-andar>${TIC} Concluí</button><button type="button" class="btn ghost" data-pular>Pular</button>${m ? `<button type="button" class="btn ghost" data-mat="${m.id}">Abrir matéria</button>` : ""}</div></section>`;
   };
 
   // ------------------------------------------------------------------ telas

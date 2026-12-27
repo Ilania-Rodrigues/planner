@@ -22,8 +22,10 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 |---|---|
 | `vida/` | menu "Vida da Ilania": cada gatinha abre um site, com o nome em cima da cabeça. Abre sem senha porque não tem dado nenhum: nunca mostre dado dela ali |
 | `estudos/` | cronograma do concurso (veio de uma planilha Excel que ela deixou de usar). Resumo, Matérias (1ª, 2ª e 3ª fase), Ciclo e Simulados |
-| `viagens/` | por enquanto só "em manutenção" |
+| `financas/` | por enquanto só "em manutenção" |
+| `arte/gatinhas.py` | desenha as gatinhas do menu (não é publicado como página) |
 
+- **Visual do menu, escolhido por ela entre três esboços**: gatinhas de pelúcia (sem contorno, cabeça grande encaixada no corpo) trabalhando na mesma mesa, com fundo branco de bolinhas. Cada uma tem um nome curto em cima ("Planner", "Estudos", "Finanças"). O movimento está em `vida/gatas.css`; para mudar um desenho ou criar outra gatinha, edite `arte/gatinhas.py` e rode na raiz `python3 arte/gatinhas.py`. Não edite os SVG à mão. Mudança grande de desenho: mostre esboços antes e deixe ela escolher.
 - `comum.css` é a base visual dos três; o Planner usa `estilo.css`. Mesma entrada, cadeado, olho e fila de gravação do Planner (`api.js`, `fila.js`).
 - **Um banco de dados por assunto** (pedido da dona). Estudos fica na planilha `DB_ESTUDOS` (abas `est_...`, em `ABAS_ESTUDOS`), nunca na `DB_PLANNER`. `banco_(nome)` escolhe a planilha. Site novo com dados = planilha `DB_...` nova na pasta Site Pessoal.
 - Um problema na `DB_ESTUDOS` não pode parar o Planner: `garantirAbas_` cuida de cada banco separado.
