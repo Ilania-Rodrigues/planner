@@ -23,8 +23,17 @@ const ABAS_ESTUDOS = {
   est_simulados: "id:t nome:t data:t itens:t redacao:n criado_em:t atualizado_em:t",
   est_semanas: "id:t inicio:t marcas:t criado_em:t atualizado_em:t"
 };
-const VERSAO_ABAS = "2";   // aumente ao acrescentar aba ou coluna em ABAS ou ABAS_ESTUDOS
-const TODAS = Object.assign({}, ABAS, ABAS_ESTUDOS), COLUNAS = Object.keys(TODAS).reduce((o, k) => { o[k] = TODAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
+// Site de Flashcards (pasta flashcards/): também tem banco PRÓPRIO, a planilha DB_FLASHCARDS.
+const DB_FLASHCARDS = "1qgV7oJGzP0kIpMwrKleYs7MkIPF2nEiCOLkgGmeTEMM";
+const ABAS_FLASHCARDS = {
+  // id_pai: o tema a que o subtema pertence (vazio = é um tema)
+  fla_baralhos: "id:t id_pai:t nome:t ordem:n novas:n revisoes:n nota:t criado_em:t atualizado_em:t",
+  // fase: nova, aprender, revisar ou reaprender. vence: dia (revisar) ou instante (passos de minutos). facil: a "facilidade" do Anki
+  fla_cartas: "id:t id_baralho:t ordem:n frente:t verso:t fase:t passos:n vence:t dias:n facil:n lapsos:n vistas:n teimosa:b pausada:b enterrada:t ultima:t criado_em:t atualizado_em:t",
+  fla_respostas: "id:t id_carta:t id_baralho:t dia:t quando:t botao:t fase:t dias:n segundos:n desfeita:b criado_em:t atualizado_em:t"
+};
+const VERSAO_ABAS = "2";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
+const TODAS = Object.assign({}, ABAS, ABAS_ESTUDOS, ABAS_FLASHCARDS), COLUNAS = Object.keys(TODAS).reduce((o, k) => { o[k] = TODAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
 
 // ------------------------------------------------------------------ instalação e menu da planilha
 /** Cria as abas e a chave de acesso. Pode rodar de novo: não apaga nada e não troca a chave. */
@@ -87,12 +96,12 @@ function novaChave_() {
 }
 
 /** Cria o que falta (aba ou coluna), uma vez por versão. Assim não é preciso rodar instalar() no computador. Nunca apaga nada. */
-function garantirAbas_(estudos) {
-  // cada banco cuida do seu: um problema na DB_ESTUDOS nunca para o Planner
-  const K = estudos ? "VERSAO_ABAS_ESTUDOS" : "VERSAO_ABAS", p = PropertiesService.getScriptProperties(); if (p.getProperty(K) === VERSAO_ABAS) return;
+function garantirAbas_(banco) {
+  // cada banco cuida do seu: um problema na DB_ESTUDOS ou na DB_FLASHCARDS nunca para o Planner
+  const K = { est: "VERSAO_ABAS_ESTUDOS", fla: "VERSAO_ABAS_FLASHCARDS" }[banco] || "VERSAO_ABAS", p = PropertiesService.getScriptProperties(); if (p.getProperty(K) === VERSAO_ABAS) return;
   trava_(() => {
     if (p.getProperty(K) === VERSAO_ABAS) return;
-    Object.keys(estudos ? ABAS_ESTUDOS : ABAS).forEach(nome => {
+    Object.keys({ est: ABAS_ESTUDOS, fla: ABAS_FLASHCARDS }[banco] || ABAS).forEach(nome => {
       const b = banco_(nome), sh = b.getSheetByName(nome) || b.insertSheet(nome), cab = sh.getLastColumn() ? cab_(sh).filter(String) : [], falta = COLUNAS[nome].map(c => c.nome).filter(c => cab.indexOf(c) < 0); if (!falta.length) return;
       const n = cab.length + falta.length; if (sh.getMaxColumns() < n) sh.insertColumnsAfter(sh.getMaxColumns(), n - sh.getMaxColumns());
       sh.getRange(1, cab.length + 1, sh.getMaxRows(), falta.length).setNumberFormat("@"); sh.getRange(1, cab.length + 1, 1, falta.length).setValues([falta]); if (!cab.length) { sh.setFrozenRows(1); sh.getRange(1, 1, 1, n).setFontWeight("bold"); }
@@ -113,7 +122,7 @@ function doPost(e) {
     if (!chave) throw erro_("chave", "O Planner ainda não foi instalado. Rode a função instalar.");
     if (req.acao === "entrar") return json_(Object.assign({ ok: true }, entrar_(req)));
     if (normal_(req.chave) !== normal_(chave)) throw erro_("chave", "Chave de acesso errada.");
-    garantirAbas_(false); if (/^est_/.test(String(req.acao)) || /^est_/.test(String(req.tabela || ""))) garantirAbas_(true);
+    garantirAbas_(""); ["est", "fla"].forEach(b => { if (String(req.acao).indexOf(b + "_") === 0 || String(req.tabela || "").indexOf(b + "_") === 0) garantirAbas_(b); });
     const f = Object.prototype.hasOwnProperty.call(ACOES, req.acao) ? ACOES[req.acao] : null; if (!f) throw erro_("validacao", "Ação desconhecida.");
     return json_(Object.assign({ ok: true }, f(req)));
   } catch (x) { return json_({ ok: false, codigo: x && x.codigo || "erro_interno", erro: String(x && x.message || x) }); }
@@ -140,13 +149,24 @@ const ACOES = {
   /** Estudos: tudo de uma vez, mais o ciclo (que mora no Planner, lado pessoal). */
   est_carregar: () => { const s = nome => ler_(nome).map(x => x.r); return { hoje: hoje_(), materias: s("est_materias"), assuntos: s("est_assuntos"), simulados: s("est_simulados"), semanas: s("est_semanas"), ciclo: cicloEstudos_() }; },
   /** Traz muitos registros de uma vez. O que já existe (mesmo id) não é tocado. */
-  est_importar: req => trava_(() => {
-    const feito = {}; ["est_materias", "est_assuntos", "est_simulados", "est_semanas"].forEach(tab => {
-      const L = req.dados && req.dados[tab]; if (!Array.isArray(L) || !L.length) return; const tem = {}; ler_(tab).forEach(x => { tem[x.r.id] = 1; });
-      const novos = L.filter(r => /^[\w-]{8,64}$/.test(String(r.id || "")) && !tem[r.id] && (tem[r.id] = 1)).map(r => { const o = {}; COLUNAS[tab].forEach(c => { o[c.nome] = r[c.nome] === undefined ? null : r[c.nome]; }); o.criado_em = o.atualizado_em = agora_(); return o; }); if (!novos.length) { feito[tab] = 0; return; }
-      const sh = aba_(tab), n = sh.getLastRow() + 1; if (n + novos.length - 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), novos.length + 200);
-      const v = novos.map(r => linhaDe_(sh, r)); sh.getRange(n, 1, v.length, v[0].length).setNumberFormat("@").setValues(v); feito[tab] = v.length;
-    }); return { feito: feito };
+  est_importar: req => importar_(["est_materias", "est_assuntos", "est_simulados", "est_semanas"], req.dados),
+  /** Flashcards: tudo de uma vez. As respostas vêm somadas por dia; só as de hoje e de ontem vêm inteiras (limites do dia). */
+  fla_carregar: () => {
+    const s = nome => ler_(nome).map(x => x.r), corte = Utilities.formatDate(new Date(Date.now() - 2 * 864e5), FUSO, "yyyy-MM-dd"), dias = {}, perto = [];
+    ler_("fla_respostas", 20000).forEach(x => { const r = x.r; if (r.desfeita) return; if (r.dia >= corte) { perto.push(r); return; } const d = dias[r.dia] || (dias[r.dia] = [0, 0, 0]), rev = r.fase === "revisar"; d[0]++; if (rev) { d[1]++; if (r.botao !== "errei") d[2]++; } });
+    return { baralhos: s("fla_baralhos"), cartas: s("fla_cartas"), dias: dias, respostas: perto };
+  },
+  fla_criar: req => importar_(["fla_baralhos", "fla_cartas"], { fla_baralhos: req.baralhos, fla_cartas: req.cartas }),
+  /** Guarda a resposta e o novo estado da carta. Reenviar não duplica; resposta antiga que chega atrasada entra no histórico, mas não volta a carta no tempo. */
+  fla_responder: req => trava_(() => {
+    const p = Object.assign({}, req.resposta), e = req.estado || {}; if (!/^[\w-]{8,64}$/.test(String(p.id || "")) || ["errei", "dificil", "bom", "facil"].indexOf(p.botao) < 0 || !ehData_(p.dia)) throw erro_("validacao", "Resposta inválida.");
+    const x = ler_("fla_cartas").find(y => y.r.id === p.id_carta); if (!x) throw erro_("nao_encontrado", "Essa carta não existe mais."); if (ler_("fla_respostas", 3000).some(y => y.r.id === p.id)) return { carta: x.r, repetido: true };
+    if (!x.r.ultima || String(p.quando) >= x.r.ultima) { ESTADO_CARTA.forEach(c => { if (e[c] !== undefined) x.r[c] = e[c]; }); regras_("fla_cartas", x.r); x.r.atualizado_em = agora_(); gravarLinha_("fla_cartas", x.linha, x.r); } p.desfeita = false; gravarNova_("fla_respostas", p); return { carta: x.r };
+  }),
+  /** Desfazer: a resposta fica marcada (nada é apagado) e a carta volta a como estava. */
+  fla_desfazer: req => trava_(() => {
+    const p = ler_("fla_respostas", 3000).find(y => y.r.id === req.id), x = ler_("fla_cartas").find(y => y.r.id === req.id_carta); if (!p || !x) throw erro_("nao_encontrado", "Essa resposta não existe mais."); if (p.r.desfeita) return { repetido: true };
+    p.r.desfeita = true; p.r.atualizado_em = agora_(); gravarLinha_("fla_respostas", p.linha, p.r); if (x.r.ultima === p.r.quando) { ESTADO_CARTA.forEach(c => { if (req.estado && req.estado[c] !== undefined) x.r[c] = req.estado[c]; }); regras_("fla_cartas", x.r); x.r.atualizado_em = agora_(); gravarLinha_("fla_cartas", x.linha, x.r); } return { carta: x.r };
   }),
   criar: req => trava_(() => {
     const tab = tabela_(req.tabela), r = Object.assign({}, req.registro), id = String(r.id || ""); if (!/^[\w-]{8,64}$/.test(id)) throw erro_("validacao", "Registro sem identificação.");
@@ -166,7 +186,7 @@ const ACOES = {
       ler_("tarefas").filter(y => String(y.r.etiquetas).split(";").indexOf(req.id) >= 0).forEach(y => { y.r.etiquetas = y.r.etiquetas.split(";").filter(i => i && i !== req.id).join(";"); gravarLinha_("tarefas", y.linha, y.r); });
       ler_("etiquetas").filter(y => y.r.junto === req.id).forEach(y => { y.r.junto = ""; gravarLinha_("etiquetas", y.linha, y.r); });
     }
-    if (tab === "est_materias") apagar_("est_assuntos", y => y.id_materia === req.id);
+    if (tab === "est_materias") apagar_("est_assuntos", y => y.id_materia === req.id); if (tab === "fla_baralhos") { const f = ler_(tab).filter(y => y.r.id_pai === req.id).map(y => y.r.id).concat(req.id); apagar_("fla_cartas", y => f.indexOf(y.id_baralho) >= 0); apagar_(tab, y => y.id_pai === req.id); }
     apagar_(tab, y => y.id === req.id); return {};
   }),
   /** Marca um dia. Toques chegam como SOMA (+1) e itens como MUDANÇA, para um aparelho não apagar o que o outro marcou; "envio" repetido não soma de novo. */
@@ -196,7 +216,7 @@ function semanaDoCiclo_(t, itens, antes, data) {
     });
   } catch (e) { console.warn("semana do ciclo: " + (e && e.message || e)); }
 }
-function tabela_(t) { if (["etiquetas", "tarefas", "est_materias", "est_assuntos", "est_simulados", "est_semanas"].indexOf(t) < 0) throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
+function tabela_(t) { if (["etiquetas", "tarefas", "est_materias", "est_assuntos", "est_simulados", "est_semanas", "fla_baralhos", "fla_cartas"].indexOf(t) < 0) throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
 
 /** Estudos: confere os dados antes de gravar. */
 function regrasEstudos_(tab, r) {
@@ -211,9 +231,29 @@ function regrasEstudos_(tab, r) {
   if (tab === "est_simulados") { if (r.data && !ehData_(r.data)) throw erro_("validacao", "Data inválida."); obj("itens", "[]"); num("redacao", 1000); }
   if (tab === "est_semanas") { if (!ehData_(r.inicio)) throw erro_("validacao", "Data inválida."); obj("marcas", "{}"); }
 }
+/** Flashcards: a conta de quando a carta volta é feita no site (flashcards/regras.js); aqui só se confere se o resultado faz sentido. */
+const ESTADO_CARTA = ["fase", "passos", "vence", "dias", "facil", "lapsos", "vistas", "teimosa", "ultima"];
+function regrasFlashcards_(tab, r) {
+  const n = (c, a, b, v) => { const x = r[c] == null || r[c] === "" ? v : Number(r[c]); if (isNaN(x) || x < a || x > b) throw erro_("validacao", "Número inválido."); r[c] = x; };
+  if (tab === "fla_baralhos") { r.nome = String(r.nome || "").trim(); if (!r.nome || r.nome.length > 80) throw erro_("validacao", "Dê um nome para o baralho."); n("novas", 0, 9999, 20); n("revisoes", 0, 9999, 200); r.id_pai = String(r.id_pai || ""); if (r.id_pai && !ler_("fla_baralhos").some(x => x.r.id === r.id_pai && !x.r.id_pai && x.r.id !== r.id)) r.id_pai = ""; return; }
+  r.frente = String(r.frente || "").trim(); r.verso = String(r.verso || "").trim(); if (!r.frente) throw erro_("validacao", "Escreva a frente da carta."); if (r.frente.length > 8000 || r.verso.length > 8000) throw erro_("validacao", "Texto grande demais.");
+  r.fase = r.fase || "nova"; if (["nova", "aprender", "revisar", "reaprender"].indexOf(r.fase) < 0) throw erro_("validacao", "Fase inválida."); if (r.fase !== "nova" && !/^\d{4}-\d\d-\d\d(T[\d:.]+Z)?$/.test(String(r.vence || ""))) throw erro_("validacao", "Data inválida."); if (r.fase === "nova") r.vence = "";
+  n("passos", 0, 99, 0); n("dias", 0, 36500, 0); n("facil", 0, 99, 0); n("lapsos", 0, 99999, 0); n("vistas", 0, 999999, 0); if (r.enterrada && !ehData_(r.enterrada)) throw erro_("validacao", "Data inválida.");
+}
+/** Traz muitos registros de uma vez. O que já existe (mesmo id) não é tocado. */
+function importar_(tabs, dados) {
+  return trava_(() => {
+    const feito = {}; tabs.forEach(tab => {
+      const L = dados && dados[tab]; if (!Array.isArray(L) || !L.length) return; const tem = {}; ler_(tab).forEach(x => { tem[x.r.id] = 1; });
+      const novos = L.filter(r => /^[\w-]{8,64}$/.test(String(r.id || "")) && !tem[r.id] && (tem[r.id] = 1)).map(r => { const o = {}; COLUNAS[tab].forEach(c => { o[c.nome] = r[c.nome] === undefined ? null : r[c.nome]; }); if (tab === "fla_cartas") regras_(tab, o); if (tab === "fla_baralhos" && !o.id_pai) o.id_pai = ""; o.criado_em = o.atualizado_em = agora_(); return o; }); if (!novos.length) { feito[tab] = 0; return; }
+      const sh = aba_(tab), n = sh.getLastRow() + 1; if (n + novos.length - 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), novos.length + 200);
+      const v = novos.map(r => linhaDe_(sh, r)); sh.getRange(n, 1, v.length, v[0].length).setNumberFormat("@").setValues(v); feito[tab] = v.length;
+    }); return { feito: feito };
+  });
+}
 /** Confere os dados antes de gravar. */
 function regras_(tab, r) {
-  if (/^est_/.test(tab)) return regrasEstudos_(tab, r);
+  if (/^est_/.test(tab)) return regrasEstudos_(tab, r); if (/^fla_/.test(tab)) return regrasFlashcards_(tab, r);
   // Pessoal e Trabalho nunca se ligam: tema de um lado não entra em tarefa (nem em tema) do outro
   r.espaco = espaco_(r); const mesmos = ler_("etiquetas").filter(x => espaco_(x.r) === r.espaco);
   if (tab === "etiquetas" && r.junto && !mesmos.some(x => x.r.id === r.junto)) r.junto = "";
@@ -232,12 +272,13 @@ function regras_(tab, r) {
 // ------------------------------------------------------------------ planilha
 /** Só abre a planilha onde foi instalado (o App da Web não enxerga a planilha "ativa": abre pelo id guardado). */
 let PLAN_ = null; function planilha_() { if (!PLAN_) { const id = PropertiesService.getScriptProperties().getProperty("PLANILHA"); if (!id) throw erro_("sem_aba", "O Planner ainda não foi instalado. Rode a função instalar."); PLAN_ = SpreadsheetApp.openById(id); } return PLAN_; }
-let EST_ = null; function banco_(nome) { if (!/^est_/.test(nome)) return planilha_(); if (!EST_) EST_ = SpreadsheetApp.openById(DB_ESTUDOS); return EST_; }   // cada assunto no seu banco
+const BANCOS_ = {}; function banco_(nome) { const id = /^est_/.test(nome) ? DB_ESTUDOS : /^fla_/.test(nome) ? DB_FLASHCARDS : ""; if (!id) return planilha_(); if (!BANCOS_[id]) BANCOS_[id] = SpreadsheetApp.openById(id); return BANCOS_[id]; }   // cada assunto no seu banco
 function aba_(nome) { const sh = banco_(nome).getSheetByName(nome); if (!sh) throw erro_("sem_aba", "A aba " + nome + " não existe. Rode a função instalar."); return sh; }
 function cab_(sh) { return sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(v => String(v).trim()); }
-function ler_(nome) {
-  const sh = aba_(nome), n = sh.getLastRow() - 1; if (n < 1) return []; const cab = cab_(sh), cols = COLUNAS[nome].map(c => ({ nome: c.nome, tipo: c.tipo, k: cab.indexOf(c.nome) }));
-  return sh.getRange(2, 1, n, cab.length).getValues().map((l, i) => { const r = {}; cols.forEach(c => { r[c.nome] = deCelula_(c.tipo, c.k < 0 ? "" : l[c.k], c.nome); }); return { linha: i + 2, r: r }; }).filter(x => x.r.id);
+/** ultimas: lê só as linhas mais novas (histórico que cresce sem parar). */
+function ler_(nome, ultimas) {
+  const sh = aba_(nome), tot = sh.getLastRow() - 1, n = Math.min(tot, ultimas || tot), pula = tot - n; if (n < 1) return []; const cab = cab_(sh), cols = COLUNAS[nome].map(c => ({ nome: c.nome, tipo: c.tipo, k: cab.indexOf(c.nome) }));
+  return sh.getRange(2 + pula, 1, n, cab.length).getValues().map((l, i) => { const r = {}; cols.forEach(c => { r[c.nome] = deCelula_(c.tipo, c.k < 0 ? "" : l[c.k], c.nome); }); return { linha: i + 2 + pula, r: r }; }).filter(x => x.r.id);
 }
 function deCelula_(tipo, v, nome) {
   if (v instanceof Date) v = Utilities.formatDate(v, FUSO, /^hora/.test(nome) ? "HH:mm" : "yyyy-MM-dd");   // alguém mexeu na mão e a planilha virou data
