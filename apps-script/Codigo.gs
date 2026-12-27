@@ -181,3 +181,4 @@ function gravarNova_(nome, r) {
   const sh = aba_(nome), n = sh.getLastRow() + 1; if (n > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200); gravarLinha_(nome, n, o); return o;
 }
 function apagar_(nome, f) { const sh = aba_(nome); ler_(nome).filter(x => f(x.r)).map(x => x.linha).sort((a, b) => b - a).forEach(l => { if (sh.getMaxRows() <= 2) sh.insertRowsAfter(sh.getMaxRows(), 50); sh.deleteRow(l); }); }
+// Este código é publicado pela nuvem (GitHub Actions). Não editar aqui no editor: a fonte é o repositório.

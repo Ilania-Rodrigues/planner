@@ -22,7 +22,7 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 2. Marcar manda a **mudança** (+1, item tal feito), nunca o total, e toda gravação passa por `fila.js`. É isso que evita perder toque sem internet ou com dois aparelhos.
 3. O registro nasce com `id` criado no site, e o servidor ignora id repetido. Não trocar.
 4. Tudo é gravado na planilha como texto simples (`@`), para o Google não transformar data e hora em outra coisa.
-5. Nunca renomear nem apagar abas ou colunas. Coluna nova: acrescentar em `ABAS` no `Codigo.gs` e rodar `instalar()` de novo (não apaga nada).
+5. Nunca renomear nem apagar abas ou colunas. Coluna nova: acrescentar em `ABAS` no `Codigo.gs` e usar `garantirAbas_` (abaixo), que cria o que falta sem precisar do computador.
 
 6. **Pessoal e Trabalho são duas gavetas que nunca se ligam** (pedido da dona). Coluna `espaco` em `etiquetas` e `tarefas` (`pessoal` ou `trabalho`; vazio = pessoal). No site, `S.B` guarda as duas e a tela só enxerga `S.D`, a aberta: nunca ler `S.B` para mostrar algo. No servidor, `regras_` tira tema do outro lado e `espaco` não muda depois de criado.
 
@@ -38,6 +38,74 @@ Cadeado (`travar`): classe `travada` no `<html>`, aplicada em `tema.js` antes de
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js` (`planner-6` vira `planner-7`), rodar `python3 teste/testar.py` e enviar para a `main`.
-- **Codigo.gs**: colar no editor do Apps Script, salvar e ir em Implantar > **Gerenciar implantações** > lápis > Versão: **Nova versão** > Implantar. Usar "Nova implantação" mudaria o endereço e desligaria o site.
+- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py` e enviar para a `main`.
+- **Codigo.gs**: editar aqui, testar e enviar para a `main`; o Actions publica na mesma implantação. **Não editar no editor do Apps Script.**
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
+
+## Trabalhar pela nuvem (a dona pede pelo celular)
+O site é publicado pelo GitHub Pages. `apps-script/*.gs` é publicado dentro da planilha pelo workflow `planilha.yml` (Actions). "1.2", "1.4" etc. são passos do guia NUVEM.md, que não fica no repositório; o resumo da credencial está no fim.
+
+1. **Entender.** Se o pedido é claro e fácil de desfazer (cor, texto, botão), faça e avise. Se mexe nos dados dela, apaga algo, muda a senha ou pode ser entendido de dois jeitos, pergunte antes. Se a ideia for ruim, diga e proponha outra.
+2. **Atualizar a cópia** (`git pull`) e ler o que vai mudar. Nunca reescreva o arquivo inteiro para um ajuste, e nunca force o histórico (`push --force`): a trava de segurança depende dele.
+3. **Mudar** só o necessário. Vários pedidos juntos: publique uma vez.
+4. **Testar antes de enviar:**
+   - `python3 teste/testar.py` (instale o Playwright se faltar). Se uma tela mudou de propósito, atualize o teste junto. Não apague uma verificação só para passar.
+   - Tire capturas com `node teste/servidor.js 8901 8902`: claro e escuro, celular (390x844) e computador, e **olhe** as imagens. O servidor é simulado; os dados dela não entram no teste.
+5. **Trocar a versão** em `sw.js` (ex.: `planner-7` vira `planner-8`) sempre que um arquivo do site mudar. Sem isso o celular continua mostrando a versão antiga.
+6. **Enviar para a `main`** com uma mensagem curta que diga o que mudou.
+7. **Conferir no ar.** Veja se a publicação terminou sem erro e se o arquivo publicado é o novo. Só então diga "pronto".
+8. **Se quebrou:** `git revert` do último envio e enviar. Primeiro o site volta a funcionar, depois se descobre o motivo.
+9. **Avisar** em português simples: o que mudou para ela, o que não deu para testar e, se houver, a decisão que é dela. Uma mudança no `CLAUDE.md` acompanha toda regra nova.
+
+### Mudança que mexe na planilha
+- **Ordem:** primeiro o `Codigo.gs` (aceitando o formato antigo e o novo), depois o site. Assim nenhum aparelho fica sem funcionar no intervalo.
+- **Coluna ou aba nova:** a função `instalar()` só roda no editor, no computador. Para não depender dele, faça o código criar o que falta sozinho, uma vez por versão:
+```js
+const VERSAO_ABAS = "2";   // aumente ao acrescentar coluna em ABAS
+function garantirAbas_() {
+  const p = PropertiesService.getScriptProperties(); if (p.getProperty("VERSAO_ABAS") === VERSAO_ABAS) return;
+  const l = LockService.getScriptLock(); if (!l.tryLock(20000)) throw erro_("ocupado", "Planilha ocupada. Tentando de novo.");
+  try {
+    if (p.getProperty("VERSAO_ABAS") === VERSAO_ABAS) return;
+    Object.keys(ABAS).forEach(nome => {
+      const sh = planilha_().getSheetByName(nome) || planilha_().insertSheet(nome), cab = cab_(sh).filter(String), falta = COLUNAS[nome].map(c => c.nome).filter(c => cab.indexOf(c) < 0); if (!falta.length) return;
+      const n = cab.length + falta.length; if (sh.getMaxColumns() < n) sh.insertColumnsAfter(sh.getMaxColumns(), n - sh.getMaxColumns());
+      sh.getRange(1, cab.length + 1, sh.getMaxRows(), falta.length).setNumberFormat("@"); sh.getRange(1, cab.length + 1, 1, falta.length).setValues([falta]);
+    });
+    SpreadsheetApp.flush(); p.setProperty("VERSAO_ABAS", VERSAO_ABAS);
+  } finally { l.releaseLock(); }
+}
+```
+  Chame `garantirAbas_()` no `doPost`, **depois** de conferir a chave. Adapte aos nomes que o código dela usa hoje e teste no servidor simulado. Só acrescenta: nunca apague nem renomeie coluna.
+- **Não edite mais no editor do Apps Script.** O repositório é a fonte. Se alguém editar lá, a publicação para e avisa, para não perder nada.
+
+### Tarefas dela (dados)
+- **Ler** a planilha para fazer resumo: pode, quando ela pedir.
+- **Criar ou mudar tarefas:** o normal é ela fazer no Planner. Se ela pedir para você fazer, mostre antes o que vai gravar; tudo como texto, `id` novo e único, datas `aaaa-mm-dd`, horas `hh:mm`, colunas na ordem do cabeçalho. Nunca apague linhas.
+
+---
+
+## O que ainda precisa dela
+| Situação | O que fazer |
+|---|---|
+| O código passa a usar um serviço novo do Google (e-mail, agenda, Drive) | Ela autoriza no editor do Apps Script, num computador. A publicação avisa e mantém a versão anterior no ar. Evite quando houver outro jeito |
+| Senha ou chave do Planner | Só ela vê e troca |
+| Credencial vencida ou cancelada | Repetir o 1.4 |
+
+## Se der problema
+| Aviso no Actions | O que fazer |
+|---|---|
+| "Falta o segredo…" | Criar o segredo com o nome exato (1.4, item 5) |
+| "Ligue a API do Apps Script" | 1.4, item 1 |
+| "O acesso ao Google venceu ou foi retirado" | Repetir o 1.4. Costuma acontecer depois de trocar a senha do Google ou de muito tempo sem uso |
+| "tem mudança que NUNCA esteve no repositório" | Alguém editou no editor. Traga essa versão para `apps-script/` e envie |
+| "A implantação de config.js não é deste projeto" | `SCRIPT_ID` de outro projeto, ou `config.js` com endereço antigo |
+| "não responde bem ANTES da publicação" | Abrir a URL `/exec` em janela anônima. Se o `doGet` foi mudado, ele precisa continuar devolvendo `"ok":true` |
+| "Voltei para a versão X" | O site segue funcionando. Corrija e envie de novo |
+| O Actions passou e o site está igual | Faltou trocar a versão em `sw.js` |
+
+**Para cancelar tudo:** ela remove "clasp" em https://myaccount.google.com/permissions e apaga os dois segredos no GitHub. O Planner continua funcionando.
+
+**Credencial (resumo do 1.4, feito por ela no computador):** API ligada em https://script.google.com/home/usersettings; no PowerShell, `$f = "$env:TEMP\.planner-cred.json"` (o clasp exige nome começando com **ponto**), `npx.cmd --yes @google/clasp@2.4.2 -A $f login`, copiar com `Get-Content $f -Raw | Set-Clipboard`, colar no segredo `CLASPRC_JSON` do GitHub e apagar com `Remove-Item $f; Set-Clipboard " "`. `SCRIPT_ID` é o número que aparece no endereço do editor do Apps Script.
+
+**Conferir sem mudar nada:** `gh workflow run planilha.yml -f modo=conferir`.
