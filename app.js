@@ -32,7 +32,7 @@
   const chaveEspaco = () => { document.documentElement.dataset.espaco = S.esp; $$("#espaco [data-espaco]").forEach(b => { const on = b.dataset.espaco === S.esp; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; }); };
   function trocarEspaco(k) {
     if (!ESPACOS[k] || k === S.esp) return; S.esp = k; guardar("planner_espaco", k); chaveEspaco();
-    S.etq = ""; S.busca = ""; S.aberto.clear(); S.saindo.clear(); S.filtro = { habito: "", diaria: "", afazer: "" }; clearTimeout(S.bt); $("#pBusca").value = ""; clearTimeout(toastT); $("#toast").hidden = true; $("#toast").classList.remove("in");
+    S.etq = ""; S.busca = ""; S.aberto.clear(); S.saindo.clear(); S.filtro = { habito: "", diaria: "", afazer: "" }; S.todosAv = false; clearTimeout(S.bt); $("#pBusca").value = ""; clearTimeout(toastT); $("#toast").hidden = true; $("#toast").classList.remove("in");
     if (!S.B) return; S.D = S.B[k]; indexar(); $$("[data-novo]").forEach(i => { i.value = ""; }); pintar(); window.scrollTo({ top: 0 }); perguntarOntem();
   }
   function indexar() {
@@ -142,12 +142,12 @@
     const resumo = [dv.length ? `${fd} de ${dv.length} diária${dv.length === 1 ? " feita" : "s feitas"}` : "", at ? `${at} afazer${at === 1 ? "" : "es"} para hoje ou atrasado${at === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "Nada marcado para hoje.";
     const foco = document.activeElement?.dataset?.novo, txt = foco ? document.activeElement.value : "";
     const rasc = Object.fromEntries($$("[data-novo]").map(i => [i.dataset.novo, i.value])), nomeE = S.etq === "-" ? "Sem tema" : S.etqs.find(e => e.id === S.etq)?.nome;
-    $("#app").innerHTML = `${S.apres ? `<div class="aviso leve pq-ap">Tarefas de exemplo, nada é salvo. Toque no olho para voltar às suas.</div>` : ""}<div class="pagehd"><div><h1>${data[0].toUpperCase() + data.slice(1)}</h1><p>${resumo}</p></div>${S.etq || S.busca ? `<button type="button" class="btn ghost small" data-limpa>${esc([nomeE, S.busca && `“${S.busca}”`].filter(Boolean).join(" · "))} ✕</button>` : ""}</div>
+    $("#app").innerHTML = `<div id="avisos" class="avisos" role="status"></div>${S.apres ? `<div class="aviso leve pq-ap">Tarefas de exemplo, nada é salvo. Toque no olho para voltar às suas.</div>` : ""}<div class="pagehd"><div><h1>${data[0].toUpperCase() + data.slice(1)}</h1><p>${resumo}</p></div>${S.etq || S.busca ? `<button type="button" class="btn ghost small" data-limpa>${esc([nomeE, S.busca && `“${S.busca}”`].filter(Boolean).join(" · "))} ✕</button>` : ""}</div>
       <div class="pq" data-col="${S.col}">${Object.entries(TIPOS).map(([k, T]) => { const L = daColuna(k); return `<section class="pq-col" data-tipo="${k}"><div class="pq-hd"><h2>${T.n}</h2><div class="pq-fs" role="group" aria-label="Filtrar ${T.n}">${T.f.map(([v, n]) => `<button type="button" class="${S.filtro[k] === v ? "on" : ""}" data-filtro="${k}|${v}">${n}</button>`).join("")}</div></div>
         <div class="pq-novo"><input type="text" data-novo="${k}" placeholder="${T.novo}" maxlength="200" autocomplete="off" enterkeyhint="done" value="${esc(rasc[k] || "")}"><button type="button" data-novo-abre="${k}" aria-label="${T.novo} com detalhes">${MAIS}</button></div>
         <div class="pq-li">${L.map(cartao).join("") || `<p class="pq-vz"><img src="vazio.svg" alt="" class="gatinho">${S.busca || S.etq ? "Nada com esse filtro." : S.filtro[k] ? "Nada aqui." : S.D.tarefas.some(t => t.tipo === k && !(k === "afazer" && t.concluida_em)) ? (k === "diaria" ? "Nenhuma diária para hoje." : "Tudo feito.") : T.vazio}</p>`}</div></section>`; }).join("")}</div>`;
     if (foco) { const i = $(`[data-novo="${foco}"]`); i.focus(); i.value = txt; i.setSelectionRange(txt.length, txt.length); }
-    if (dono) $(dono, $("#app"))?.focus({ preventScroll: true }); S.toque = null; menu();
+    if (dono) $(dono, $("#app"))?.focus({ preventScroll: true }); S.toque = null; menu(); avisos();
   }
   function menu() {
     const n = id => S.D.tarefas.filter(t => !(t.tipo === "afazer" && t.concluida_em) && (id === "-" ? !etqsDe(t).length : !id || etqsDe(t).includes(id))).length, sem = n("-");
@@ -157,6 +157,29 @@
     $("#nav").innerHTML = `<div class="navgrp" aria-hidden="true">Temas</div>${a("", "Todos")}${T.map(({ e, n: nv }) => a(e.id, e.nome, nv)).join("")}${sem && S.etqs.length ? a("-", "Sem tema") : ""}<a href="#" data-etq-edita><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="lbl">Editar temas</span></a>${S.apres || !API.configurada() ? "" : `<a href="#" data-sai><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h10M17 8.500l3.500 3.500-3.500 3.500"/></svg><span class="lbl">Sair deste aparelho</span></a>`}`;
     $$("#tabbar [data-col]").forEach(b => b.classList.toggle("on", b.dataset.col === S.col)); $$("[data-ir-etq]").forEach(b => b.classList.toggle("on", !!S.etq));
     const ap = $("#btnApres"); ap.classList.toggle("on", S.apres); ap.setAttribute("aria-pressed", S.apres);
+  }
+
+  // ------------------------------------------------------------------ relógio e avisos de horário
+  // Só olha S.D (o lado aberto): aviso de trabalho nunca aparece no pessoal, nem o contrário.
+  const ANTES = 30, quanto = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`;
+  function avisosDeHoje() {
+    const h = S.hoje, ag = rotMin(horaSP()), L = [];
+    for (const t of S.D.tarefas) {
+      if (!t.hora || t.tipo === "habito") continue; const ehD = t.tipo === "diaria"; if (ehD ? !rotVence(t, h) || feitaEm(t, h) : t.concluida_em || t.prazo !== h) continue;
+      const ini = rotMin(t.hora), vira = !ehD && t.prazo_fim > t.prazo, fim = vira ? 1440 : t.hora_fim ? rotMin(t.hora_fim) : ini + 5; if (ini === null || ag < ini - ANTES) continue;
+      const f = ag < ini ? "perto" : ag < fim ? "agora" : "passou"; L.push({ t, f, falta: ini - ag, passou: ag - (t.hora_fim ? fim : ini) });
+    }
+    const ord = { agora: 0, perto: 1, passou: 2 }, fora = ler("planner_avisos", {}); return L.filter(a => fora.d !== h || !(fora.x || []).includes(a.t.id + "|" + a.t.hora + "|" + a.f)).sort((a, b) => ord[a.f] - ord[b.f] || a.t.hora.localeCompare(b.t.hora));
+  }
+  function avisos() {
+    const el = $("#avisos"); if (!el || !S.D) return; const L = avisosDeHoje(), max = S.todosAv ? 99 : 3;
+    const frase = ({ t, f, falta, passou }) => { const n = `<b>${esc(t.titulo)}</b>`; return f === "perto" ? `${falta === 1 ? "Falta 1 min" : `Faltam ${quanto(falta)}`} para ${n}, às ${t.hora}` : f === "agora" ? (t.hora_fim ? `Está na hora: ${n}, das ${t.hora} às ${t.hora_fim}` : `É agora: ${n}, às ${t.hora}`) : `Passou do horário: ${n} era ${t.hora_fim ? `das ${t.hora} às ${t.hora_fim}` : `às ${t.hora}`} e ainda não foi concluída${passou >= 1 ? ` <small>(há ${quanto(passou)})</small>` : ""}`; };
+    const html = L.slice(0, max).map(a => `<div class="av ${a.f}"><svg viewBox="0 0 24 24" aria-hidden="true">${a.f === "passou" ? `<path d="M12 4l9 16H3zM12 10v4M12 17v.1"/>` : `<path d="M6 10a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20.500h4"/>`}</svg><p>${frase(a)}</p><span><button type="button" class="av-ok" data-feito="${a.t.id}">Concluir</button><button type="button" class="av-ver" data-edita="${a.t.id}">Abrir</button><button type="button" class="av-x" data-avx="${a.t.id}|${a.t.hora}|${a.f}" aria-label="Dispensar aviso">×</button></span></div>`).join("") + (L.length > max ? `<button type="button" class="av-mais" data-avmais>Ver mais ${L.length - max}</button>` : "");
+    if (el._h !== html) { el._h = html; el.innerHTML = html; }
+  }
+  let minuto = ""; function tique() {
+    const [h, m, s] = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date()).split(":"), r = $("#relogio"), hm = h + ":" + m;
+    $("small", r).textContent = s; if (hm === minuto) return; minuto = hm; $("b", r).textContent = hm; r.dateTime = hm; $(".ph", r).setAttribute("transform", `rotate(${(h % 12) * 30 + m / 2} 12 12)`); $(".pm", r).setAttribute("transform", `rotate(${m * 6} 12 12)`); if (!virou()) avisos();
   }
 
   // ------------------------------------------------------------------ janelas e avisos
@@ -310,6 +333,8 @@
     if (q("[data-etq-edita]")) { e.preventDefault(); $("#nav").classList.remove("open"); return editarEtiquetas(); }
     if (q("[data-limpa]")) { S.etq = ""; S.busca = ""; $("#pBusca").value = ""; return pintar(); }
     if (x = q("[data-filtro]")) { const [k, v] = x.dataset.filtro.split("|"); S.filtro[k] = v; return pintar(); }
+    if (q("[data-avmais]")) { S.todosAv = true; return avisos(); }
+    if (x = q("[data-avx]")) { const a = ler("planner_avisos", {}); guardar("planner_avisos", { d: S.hoje, x: [...(a.d === S.hoje ? a.x || [] : []), x.dataset.avx] }); return avisos(); }
     if (x = q("[data-abre]")) { const k = x.dataset.abre; S.aberto.has(k) ? S.aberto.delete(k) : S.aberto.add(k); return pintar(); }
     if (x = q("[data-mais],[data-menos],[data-tira]")) { const d = x.dataset, t = T(d.mais || d.menos || d.tira); if (!t) return; vib(); S.toque = t.id; if (d.menos) marcar(t, S.hoje, { menos: 1 }); else if (d.mais) marcar(t, S.hoje, { mais: 1 }); else { const r = regDia(t, S.hoje)?.mais > 0 ? regDia(t, S.hoje) : regs(t).filter(r => Number(r.mais) > 0).sort((a, b) => b.data.localeCompare(a.data))[0]; if (r) marcar(t, r.data, { mais: -1 }); } return pintar(); }
     if (x = q("[data-item]")) { const [id, it] = x.dataset.item.split("|"), t = T(id); if (!t) return; vib(); S.toque = it; marcar(t, S.hoje, { itens: { [it]: !itensFeitos(t).has(it) } }); return pintar(); }
@@ -377,7 +402,7 @@
     if (!API.configurada()) return entrada();
     const c = ler("planner_cache", null); if (c?.D?.tarefas) { abrirDados(c.D); pintar(); } else { semDados(); esqueleto(); } await sincronizar(!!c);
   }
-  document.title = NOME; $$(".brand-nome").forEach(b => { b.textContent = NOME; });
+  tique(); setInterval(tique, 1000); document.title = NOME; $$(".brand-nome").forEach(b => { b.textContent = NOME; });
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   carregar();
 })();

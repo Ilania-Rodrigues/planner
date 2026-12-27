@@ -3457,3 +3457,16 @@ html.v-bebe .pt{border-radius:20px}html.v-bebe .gatinho{display:block;width:120p
 @media (min-width:701px){html.v-bebe .pagehd{margin-top:46px!important}html.v-bebe .pagehd::before{content:"";position:absolute;right:26px;bottom:calc(100% - 12px);width:128px;height:56px;background:url(espia.svg) center bottom/contain no-repeat;pointer-events:none}}
 html.v-bebe .ent{position:relative;margin-top:16vh}html.v-bebe .ent::before{content:"";position:absolute;left:50%;bottom:calc(100% - 13px);width:190px;height:82px;transform:translateX(-50%);background:url(espia.svg) center bottom/contain no-repeat}
 .brand .brand-txt[hidden]{display:none!important}
+
+/* ---------------------------------------------------------------- relógio e avisos de horário */
+.relogio{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px 0 9px;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font-family:Fredoka,Figtree,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.relogio svg{width:20px;height:20px;fill:none;stroke:var(--brand);stroke-width:2;stroke-linecap:round}html.escuro .relogio svg{stroke:var(--ouro)}.relogio .ph{stroke-width:2.4}
+.relogio b{font-size:17px;font-weight:600}.relogio small{font-size:12px;color:var(--mut);min-width:15px;margin-left:-3px}
+.avisos{display:flex;flex-direction:column;gap:8px;position:sticky;top:78px;z-index:6}.avisos:not(:empty){margin-bottom:12px}
+.av{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;border-radius:18px;border:1px solid;font-size:15px;line-height:1.4;box-shadow:0 4px 14px rgba(39,67,92,.10)}
+.av p{margin:0;flex:1;min-width:0;overflow-wrap:anywhere}.av svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.av small{white-space:nowrap}
+.av.perto{background:#fff5d6;border-color:#f3dc95;color:#6d5206}.av.agora{background:#ffe5cc;border-color:#f8c08d;color:#7c3f07}.av.passou{background:#ffe3ea;border-color:#f8b9c8;color:#8a2947}
+.av span{display:flex;gap:6px;flex:none;align-items:center}.av button{font:600 13.5px/1 Fredoka,Figtree,sans-serif;min-height:34px;border-radius:999px;border:0;padding:0 14px;cursor:pointer;color:inherit;background:rgba(255,255,255,.75)}.av .av-ok{color:#fff}.av.perto .av-ok{background:#8a6a12}.av.agora .av-ok{background:#a8560f}.av.passou .av-ok{background:#b03a5f}.av .av-x{font-size:19px;padding:0;width:34px;background:none}
+.av-mais{align-self:center;font:600 13.5px/1 Fredoka,Figtree,sans-serif;min-height:34px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.av.agora svg{animation:sino 1.6s ease-in-out infinite;transform-origin:50% 10%}@keyframes sino{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(13deg)}20%,40%{transform:rotate(-13deg)}}
+@media (max-width:700px){.avisos{position:static}.av{flex-wrap:wrap}.av p{flex-basis:calc(100% - 40px)}.av span{width:100%;justify-content:flex-end}.av button{min-height:40px}.av .av-x{width:40px}.relogio{padding:0 9px}.relogio svg,.relogio small{display:none}.relogio b{font-size:15px}.prod .top .pq-busca{min-width:0}}

@@ -26,10 +26,13 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 
 6. **Pessoal e Trabalho são duas gavetas que nunca se ligam** (pedido da dona). Coluna `espaco` em `etiquetas` e `tarefas` (`pessoal` ou `trabalho`; vazio = pessoal). No site, `S.B` guarda as duas e a tela só enxerga `S.D`, a aberta: nunca ler `S.B` para mostrar algo. No servidor, `regras_` tira tema do outro lado e `espaco` não muda depois de criado.
 
+## Relógio e avisos
+`tique()` atualiza o relógio (hora de Brasília). `avisosDeHoje()` avisa sobre diárias e afazeres de hoje com horário: 30 min antes (`ANTES`), na hora e depois, se não foi concluído. Só lê `S.D`, então cada lado vê apenas os próprios avisos. O × dispensa aquele aviso no aparelho, só hoje. Funciona com o Planner aberto; não é notificação do celular.
+
 ## Visual
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js` (`planner-2` vira `planner-3`), rodar `python3 teste/testar.py` e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js` (`planner-3` vira `planner-4`), rodar `python3 teste/testar.py` e enviar para a `main`.
 - **Codigo.gs**: colar no editor do Apps Script, salvar e ir em Implantar > **Gerenciar implantações** > lápis > Versão: **Nova versão** > Implantar. Usar "Nova implantação" mudaria o endereço e desligaria o site.
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
