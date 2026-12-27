@@ -43,6 +43,17 @@ try:
     tr("trabalho"); q.reload(); q.wait_for_selector(".pq"); q.wait_for_timeout(700); assert "SECRETO" in app() and "PENDENTE" not in app()
     sa=next(x["id"] for x in aba("etiquetas") if x["nome"]=="Saúde"); api(acao="atualizar",tabela="tarefas",id=s["id"],campos={"etiquetas":sa,"espaco":"pessoal"}); s=T("CASA | PROJETO SECRETO"); assert s["etiquetas"]=="" and s["espaco"]=="trabalho"
     tw=next(x["id"] for x in aba("etiquetas") if x["nome"]=="Trabalho"); api(acao="atualizar",tabela="etiquetas",id=sa,campos={"junto":tw}); assert next(x for x in aba("etiquetas") if x["id"]==sa)["junto"]==""; tr("pessoal"); q.wait_for_timeout(300); ok("Pessoal e Trabalho não se misturam: menu, busca, temas, choque de horário, recarregar e a própria planilha recusa")
+    # relógio e avisos de horário, cada lado com os seus
+    import datetime; hj=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime("%Y-%m-%d"); av=lambda:q.inner_text("#avisos") if q.locator("#avisos").count() else ""
+    def hora(x): q.clock.set_fixed_time(hj+"T"+x+":00-03:00"); q.wait_for_timeout(1300)
+    hora("09:15"); assert q.inner_text("#relogio b")=="09:15"; q.click("#espaco [data-espaco=trabalho]"); q.wait_for_timeout(200)
+    def cria(tit,ini,fim=""):
+        q.click("[data-novo-abre=afazer]"); q.fill("#pTit",tit); q.click("[data-pz]:nth-child(1)"); q.fill("#pHora",ini); q.fill("#pHoraF",fim); q.click("#pSalvar"); q.wait_for_timeout(400)
+    cria("reunião | equipe","10:00"); assert av()=="",av(); hora("09:30"); assert "Faltam 30 min" in av() and "REUNIÃO | EQUIPE" in av() and "10:00" in av(); hora("09:59"); assert "Falta 1 min" in av(); hora("10:00"); assert "É agora" in av(); hora("10:20"); assert "Passou do horário" in av() and "há 20 min" in av()
+    q.click("#espaco [data-espaco=pessoal]"); q.wait_for_timeout(300); assert "REUNIÃO" not in av() and "REUNIÃO" not in q.inner_text("body"); q.click("#espaco [data-espaco=trabalho]"); q.wait_for_timeout(300); assert "Passou do horário" in av()
+    q.click("#avisos .av-ok"); q.wait_for_timeout(300); assert av()==""; vazia(q); assert T("REUNIÃO | EQUIPE")["concluida_em"]
+    cria("cliente | visita","10:30","11:30"); assert "Faltam 10 min" in av(); q.click("#avisos .av-x"); assert av()==""; hora("11:00"); assert "Está na hora" in av(); hora("11:30"); assert "Passou do horário" in av(); q.click("#avisos .av-x"); hora("11:31"); assert av()==""; q.reload(); q.wait_for_selector(".pq"); q.wait_for_timeout(500); assert av()==""; vazia(q)
+    q.click("#espaco [data-espaco=pessoal]"); q.wait_for_timeout(300); ok("relógio e avisos: 30 min antes, na hora, depois, concluir, dispensar e cada lado com os seus")
     # sair com a planilha lenta e com outra aba aberta
     q2=c.new_page(); q2.goto(B); q2.wait_for_selector(".pq"); g("/__lento?1500"); q.reload(); q.wait_for_selector(".pq"); q.click("[data-sai]"); q.click("[data-sim]"); q.wait_for_selector("#iChave"); q2.wait_for_selector("#iChave",timeout=3000); q.wait_for_timeout(2600); assert q.is_visible("#iChave") and q2.is_visible("#iChave"); g("/__lento?0"); assert q.evaluate("Object.keys(localStorage).filter(k=>/chave|cache|fila/.test(k)).length")==0; ok("sair apaga tudo do aparelho, nas duas abas, mesmo com a planilha lenta"); c.close()
     for cor in ("areia","rosa","lilas","verde","azul","bebe"):
