@@ -30,6 +30,18 @@
   const juntar = B => ({ etiquetas: [...B.pessoal.etiquetas, ...B.trabalho.etiquetas], tarefas: [...B.pessoal.tarefas, ...B.trabalho.tarefas], registros: [...B.pessoal.registros, ...B.trabalho.registros], ultimo_dia: B.pessoal.ultimo_dia, ultimo_dia_trabalho: B.trabalho.ultimo_dia });
   const abrirDados = D => { S.B = separar(D); S.D = S.B[S.esp]; indexar(); }, semDados = () => { S.B = S.D = null; };
   const chaveEspaco = () => { document.documentElement.dataset.espaco = S.esp; $$("#espaco [data-espaco]").forEach(b => { const on = b.dataset.espaco === S.esp; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); b.tabIndex = on ? 0 : -1; }); };
+  // Para passar de um lado para o outro, pede a senha toda vez (nas tarefas de exemplo, não).
+  function pedirTroca(k) {
+    if (!ESPACOS[k] || k === S.esp || !S.D) return; if (S.apres) return trocarEspaco(k); const ss = S.sess;
+    abrirModal(`<form id="fTroca" class="troca"><div class="mhd"><h3>Ir para ${ESPACOS[k]}</h3><button type="button" class="xbtn" data-fecha aria-label="Fechar">×</button></div><p class="mut">Digite a sua senha para trocar de lado.</p><input type="password" id="iTroca" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Sua senha" aria-label="Sua senha"><p class="erro-t" id="eTroca" role="alert"></p><div class="row acoes macoes"><div></div><div><button type="button" class="btn ghost" data-fecha>Cancelar</button> <button type="submit" class="btn" id="bTroca">Trocar</button></div></div></form>`);
+    const f = $("#fTroca"), i = $("#iTroca"), er = $("#eTroca"), b = $("#bTroca"), vale = () => f.isConnected && !$("#modal").hidden && !$("#modal").classList.contains("saindo") && ss === S.sess;
+    $("#modalBody").onclick = e => { if (e.target.closest("[data-fecha]")) fecharModal(); }; i.focus();
+    f.onsubmit = async e => {
+      e.preventDefault(); const v = i.value; if (b.disabled) return; if (!v.trim()) { er.textContent = "Digite a senha."; return; } b.disabled = true; b.textContent = "Conferindo…"; er.textContent = "";
+      try { await API.conferir(v); if (!vale()) return; i.value = ""; fecharModal(); trocarEspaco(k); }
+      catch (x) { if (!vale()) return; er.textContent = x.codigo === "senha" ? "Senha errada. Tente de novo." : x.codigo ? x.message : "Sem conexão. Para trocar de lado é preciso internet."; b.disabled = false; b.textContent = "Trocar"; i.value = ""; i.focus(); }
+    };
+  }
   function trocarEspaco(k) {
     if (!ESPACOS[k] || k === S.esp) return; S.esp = k; guardar("planner_espaco", k); chaveEspaco();
     S.etq = ""; S.busca = ""; S.aberto.clear(); S.saindo.clear(); S.filtro = { habito: "", diaria: "", afazer: "" }; S.todosAv = false; clearTimeout(S.bt); $("#pBusca").value = ""; clearTimeout(toastT); $("#toast").hidden = true; $("#toast").classList.remove("in");
@@ -317,7 +329,7 @@
   const vib = () => { try { navigator.vibrate?.(12); } catch (e) { /* sem vibração */ } };
   document.addEventListener("click", e => {
     const q = s => e.target.closest?.(s); let x; const T = id => S.D.tarefas.find(t => t.id === id);
-    if (x = q("[data-espaco]")) { if (x.closest("#espaco")) return trocarEspaco(x.dataset.espaco); }
+    if (x = q("[data-espaco]")) { if (x.closest("#espaco")) return pedirTroca(x.dataset.espaco); }
     if (q("#btnTema")) { const d = document.documentElement, es = !d.classList.contains("escuro"); d.classList.toggle("escuro", es); try { localStorage.setItem("planner_tema", es ? "escuro" : "claro"); } catch (er) { /* ok */ } return; }
     if (q("#sideTg")) { const m = !document.documentElement.classList.contains("side-min"); document.documentElement.classList.toggle("side-min", m); try { localStorage.setItem("planner_menu", m ? "1" : "0"); } catch (er) { /* ok */ } return; }
     if (q("[data-ir-etq]")) { $("#nav").classList.toggle("open"); return; }
@@ -349,7 +361,7 @@
   });
   document.addEventListener("input", e => { if (e.target.id === "pBusca") { S.busca = e.target.value.trim(); clearTimeout(S.bt); S.bt = setTimeout(pintar, 140); } });
   document.addEventListener("keydown", e => {
-    if (e.target.closest?.("#espaco") && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); trocarEspaco(e.key === "ArrowRight" ? "trabalho" : "pessoal"); return $("#espaco .on").focus(); }
+    if (e.target.closest?.("#espaco") && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); return pedirTroca(e.key === "ArrowRight" ? "trabalho" : "pessoal"); }
     if (e.key === "Escape") { if (!$("#modal").hidden) return fecharModal(); $("#nav").classList.remove("open"); }
     if (e.target.dataset?.novo && e.key === "Enter") { e.preventDefault(); return novoRapido(e.target.dataset.novo, e.target.value); }
     if (e.target.dataset?.edita && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); editar(e.target.dataset.edita); }

@@ -15,5 +15,7 @@ window.PlannerAPI = (() => {
     if (!j.ok) throw Object.assign(new Error(j.erro || "Erro na planilha."), { codigo: j.codigo }); return j;
   }
   const entrar = async v => { window.__APRES = false; guardarChave((await chamar("entrar", { senha: v }, "")).chave); };
-  return { chamar, entrar, endereco, guardarChave, configurada: () => !!endereco() && !!chave() };
+  /** Só confere a senha (para trocar de lado). Se a senha foi trocada na planilha, já guarda a chave interna nova. */
+  const conferir = async v => { const ch = chave(), r = await chamar("entrar", { senha: v }, ch); if (ch && chave() === ch && r.chave !== ch) guardarChave(r.chave); };
+  return { chamar, entrar, conferir, endereco, guardarChave, configurada: () => !!endereco() && !!chave() };
 })();
