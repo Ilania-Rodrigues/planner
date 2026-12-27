@@ -43,7 +43,7 @@
     };
   }
   function trocarEspaco(k) {
-    if (!ESPACOS[k] || k === S.esp) return; S.esp = k; guardar("planner_espaco", k); chaveEspaco();
+    if (!ESPACOS[k] || k === S.esp) return; S.esp = k; if (!S.apres) guardar("planner_espaco", k); chaveEspaco();
     S.etq = ""; S.busca = ""; S.aberto.clear(); S.saindo.clear(); S.filtro = { habito: "", diaria: "", afazer: "" }; S.todosAv = false; clearTimeout(S.bt); $("#pBusca").value = ""; clearTimeout(toastT); $("#toast").hidden = true; $("#toast").classList.remove("in");
     if (!S.B) return; S.D = S.B[k]; indexar(); $$("[data-novo]").forEach(i => { i.value = ""; }); pintar(); window.scrollTo({ top: 0 }); perguntarOntem();
   }
@@ -154,7 +154,7 @@
     const resumo = [dv.length ? `${fd} de ${dv.length} diária${dv.length === 1 ? " feita" : "s feitas"}` : "", at ? `${at} afazer${at === 1 ? "" : "es"} para hoje ou atrasado${at === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "Nada marcado para hoje.";
     const foco = document.activeElement?.dataset?.novo, txt = foco ? document.activeElement.value : "";
     const rasc = Object.fromEntries($$("[data-novo]").map(i => [i.dataset.novo, i.value])), nomeE = S.etq === "-" ? "Sem tema" : S.etqs.find(e => e.id === S.etq)?.nome;
-    $("#app").innerHTML = `<div id="avisos" class="avisos" role="status"></div>${S.apres ? `<div class="aviso leve pq-ap">Tarefas de exemplo, nada é salvo. Toque no olho para voltar às suas.</div>` : ""}<div class="pagehd"><div><h1>${data[0].toUpperCase() + data.slice(1)}</h1><p>${resumo}</p></div>${S.etq || S.busca ? `<button type="button" class="btn ghost small" data-limpa>${esc([nomeE, S.busca && `“${S.busca}”`].filter(Boolean).join(" · "))} ✕</button>` : ""}</div>
+    $("#app").innerHTML = `<div id="avisos" class="avisos" role="status"></div>${S.apres ? `<div class="aviso leve pq-ap">Tarefas de exemplo, nada é salvo. <button type="button" class="pt-mais" data-apres>Voltar às minhas</button></div>` : ""}<div class="pagehd"><div><h1>${data[0].toUpperCase() + data.slice(1)}</h1><p>${resumo}</p></div>${S.etq || S.busca ? `<button type="button" class="btn ghost small" data-limpa>${esc([nomeE, S.busca && `“${S.busca}”`].filter(Boolean).join(" · "))} ✕</button>` : ""}</div>
       <div class="pq" data-col="${S.col}">${Object.entries(TIPOS).map(([k, T]) => { const L = daColuna(k); return `<section class="pq-col" data-tipo="${k}"><div class="pq-hd"><h2>${T.n}</h2><div class="pq-fs" role="group" aria-label="Filtrar ${T.n}">${T.f.map(([v, n]) => `<button type="button" class="${S.filtro[k] === v ? "on" : ""}" data-filtro="${k}|${v}">${n}</button>`).join("")}</div></div>
         <div class="pq-novo"><input type="text" data-novo="${k}" placeholder="${T.novo}" maxlength="200" autocomplete="off" enterkeyhint="done" value="${esc(rasc[k] || "")}"><button type="button" data-novo-abre="${k}" aria-label="${T.novo} com detalhes">${MAIS}</button></div>
         <div class="pq-li">${L.map(cartao).join("") || `<p class="pq-vz"><img src="vazio.svg" alt="" class="gatinho">${S.busca || S.etq ? "Nada com esse filtro." : S.filtro[k] ? "Nada aqui." : S.D.tarefas.some(t => t.tipo === k && !(k === "afazer" && t.concluida_em)) ? (k === "diaria" ? "Nenhuma diária para hoje." : "Tudo feito.") : T.vazio}</p>`}</div></section>`; }).join("")}</div>`;
@@ -166,9 +166,8 @@
     // no celular (duas colunas) o tema com outros dentro ocupa a linha toda e o próximo começa linha nova
     const T = temas(), gr = (id, nv) => { if (nv || !id) return ""; const k = T.findIndex(x => x.e.id === id); return k >= 0 && T[k + 1]?.n ? " pai" : (k > 0 ? T[k - 1].n : id === "-" && T[T.length - 1]?.n) ? " nl" : ""; };
     const a = (id, nome, nv) => `<a href="#" data-etq="${id}" class="${S.etq === id ? "on" : ""}${nv ? " sub" : ""}${gr(id, nv)}${id && id !== "-" ? " tem-ini" : ""}" title="${esc(nome)}"><svg viewBox="0 0 24 24" aria-hidden="true"${id && id !== "-" ? ` class="cor${corEtq(id)}"` : ""}>${id ? `<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.5" cy="8.5" r="1"/>` : `<path d="M3 5h6l7 7-6 6-7-7zM12 5h1l7.5 7.5-5 5"/>`}</svg><b class="pq-ini${id && id !== "-" ? " cor" + corEtq(id) : ""}" aria-hidden="true">${esc(id && id !== "-" ? nome.slice(0, 2) : "")}</b><span class="lbl">${esc(nome)}</span><i class="pq-n lbl">${n(id)}</i></a>`;
-    $("#nav").innerHTML = `<div class="navgrp" aria-hidden="true">Temas</div>${a("", "Todos")}${T.map(({ e, n: nv }) => a(e.id, e.nome, nv)).join("")}${sem && S.etqs.length ? a("-", "Sem tema") : ""}<a href="#" data-etq-edita><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="lbl">Editar temas</span></a>${S.apres || !API.configurada() ? "" : `<a href="#" data-sai><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h10M17 8.500l3.500 3.500-3.500 3.500"/></svg><span class="lbl">Sair deste aparelho</span></a>`}`;
+    $("#nav").innerHTML = `<div class="navgrp" aria-hidden="true">Temas</div>${a("", "Todos")}${T.map(({ e, n: nv }) => a(e.id, e.nome, nv)).join("")}${sem && S.etqs.length ? a("-", "Sem tema") : ""}<a href="#" data-etq-edita><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span class="lbl">Editar temas</span></a><a href="#" data-apres><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l2 5.500L19.500 12 14 14.500 12 20l-2-5.500L4.500 12 10 9.500z"/></svg><span class="lbl">${S.apres ? "Voltar às minhas tarefas" : "Ver tarefas de exemplo"}</span></a>${S.apres || !API.configurada() ? "" : `<a href="#" data-sai><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h10M17 8.500l3.500 3.500-3.500 3.500"/></svg><span class="lbl">Sair deste aparelho</span></a>`}`;
     $$("#tabbar [data-col]").forEach(b => b.classList.toggle("on", b.dataset.col === S.col)); $$("[data-ir-etq]").forEach(b => b.classList.toggle("on", !!S.etq));
-    const ap = $("#btnApres"); ap.classList.toggle("on", S.apres); ap.setAttribute("aria-pressed", S.apres);
   }
 
   // ------------------------------------------------------------------ relógio e avisos de horário
@@ -191,7 +190,7 @@
   }
   let minuto = ""; function tique() {
     const [h, m, s] = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date()).split(":"), r = $("#relogio"), hm = h + ":" + m;
-    $("small", r).textContent = s; if (hm === minuto) return; minuto = hm; $("b", r).textContent = hm; r.dateTime = hm; $(".ph", r).setAttribute("transform", `rotate(${(h % 12) * 30 + m / 2} 12 12)`); $(".pm", r).setAttribute("transform", `rotate(${m * 6} 12 12)`); if (!virou()) avisos();
+    $("small", r).textContent = s; if (hm === minuto) return; minuto = hm; $("b", r).textContent = hm; r.dateTime = hm; $(".ph", r).setAttribute("transform", `rotate(${(h % 12) * 30 + m / 2} 12 12)`); $(".pm", r).setAttribute("transform", `rotate(${m * 6} 12 12)`); $("#travaHora").textContent = hm; if (!virou()) avisos();
   }
 
   // ------------------------------------------------------------------ janelas e avisos
@@ -325,11 +324,33 @@
     S.aoFechar = fim; $("#modalBody").onclick = e => { if (!e.target.closest("[data-ok],[data-fecha]")) return; if (e.target.closest("[data-ok]")) $$(".pe-on input:checked").forEach(i => marcar(S.D.tarefas.find(t => t.id === i.value), on, { feita: true })); fecharModal(); pintar(); };
   }
 
+  // ------------------------------------------------------------------ privacidade: tela bloqueada (cadeado) e detalhes desfocados (olho)
+  const raizH = document.documentElement, marca = (k, on) => { try { on ? localStorage.setItem(k, "1") : localStorage.removeItem(k); } catch (e) { /* ok */ } };
+  const travada = () => raizH.classList.contains("travada");
+  function travar() { marca("planner_trava", true); raizH.classList.add("travada"); $("#iTrava").value = ""; $("#eTrava").textContent = ""; $("#iTrava").focus(); }
+  function destravar() { marca("planner_trava", false); raizH.classList.remove("travada"); $("#iTrava").value = ""; $("#eTrava").textContent = ""; }
+  const nevoa = on => { marca("planner_nevoa", on); raizH.classList.toggle("nevoa", on); $("#btnNevoa").classList.toggle("on", on); $("#btnNevoa").setAttribute("aria-pressed", on); };
+  $("#fTrava").onsubmit = async e => {
+    e.preventDefault(); const i = $("#iTrava"), er = $("#eTrava"), b = $("#bTrava"), v = i.value; if (b.disabled) return; if (!API.configurada()) return destravar(); if (!v.trim()) { er.textContent = "Digite a senha."; return; } b.disabled = true; b.textContent = "Conferindo…"; er.textContent = "";
+    try { await API.conferir(v); destravar(); fresco(15); }
+    catch (x) { if (x.codigo === "sem_senha") { destravar(); toast("Você ainda não escolheu a senha, então o cadeado abre para qualquer pessoa. Crie na planilha: Planner > Escolher minha senha.", "erro"); } else { er.textContent = x.codigo === "senha" ? "Senha errada. Tente de novo." : x.codigo ? x.message : "Sem conexão. Para desbloquear é preciso internet."; i.value = ""; i.focus(); } }
+    finally { b.disabled = false; b.textContent = "Desbloquear"; }
+  };
+  // com a tela bloqueada, nada de fora do cadeado responde; no celular, o primeiro toque num item desfocado só mostra
+  let vendoT; ["click", "keydown"].forEach(ev => window.addEventListener(ev, e => {
+    if (travada()) { if (!e.target.closest?.("#trava") && e.key !== "Tab") { e.preventDefault(); e.stopImmediatePropagation(); if (ev === "keydown") $("#iTrava").focus(); } return; }
+    if (ev !== "click" || !raizH.classList.contains("nevoa") || !matchMedia("(hover: none)").matches) return;
+    const c = e.target.closest?.(".pt, .av, #nav a.tem-ini"); if (!c || c.classList.contains("vendo")) return; e.preventDefault(); e.stopImmediatePropagation(); $$(".vendo").forEach(x => x.classList.remove("vendo")); c.classList.add("vendo"); clearTimeout(vendoT); vendoT = setTimeout(() => c.classList.remove("vendo"), 6000);
+  }, true));
+  window.addEventListener("storage", e => { if (e.key === "planner_trava") { if (e.newValue === "1") { raizH.classList.add("travada"); $("#iTrava").value = ""; } else raizH.classList.remove("travada"); } if (e.key === "planner_nevoa") nevoa(e.newValue === "1"); });
+
   // ------------------------------------------------------------------ toques
   const vib = () => { try { navigator.vibrate?.(12); } catch (e) { /* sem vibração */ } };
   document.addEventListener("click", e => {
     const q = s => e.target.closest?.(s); let x; const T = id => S.D.tarefas.find(t => t.id === id);
     if (x = q("[data-espaco]")) { if (x.closest("#espaco")) return pedirTroca(x.dataset.espaco); }
+    if (q("#btnTrava")) return travar();
+    if (q("#btnNevoa")) { const on = !raizH.classList.contains("nevoa"); nevoa(on); return toast(on ? (matchMedia("(hover: none)").matches ? "Desfocado. Toque num card para ler." : "Desfocado. Passe o mouse para ler.") : "Tudo visível de novo."); }
     if (q("#btnTema")) { const d = document.documentElement, es = !d.classList.contains("escuro"); d.classList.toggle("escuro", es); try { localStorage.setItem("planner_tema", es ? "escuro" : "claro"); } catch (er) { /* ok */ } return; }
     if (q("#sideTg")) { const m = !document.documentElement.classList.contains("side-min"); document.documentElement.classList.toggle("side-min", m); try { localStorage.setItem("planner_menu", m ? "1" : "0"); } catch (er) { /* ok */ } return; }
     if (q("[data-ir-etq]")) { $("#nav").classList.toggle("open"); return; }
@@ -338,7 +359,7 @@
     if (!q("#nav")) $("#nav").classList.remove("open");
     if (e.target.id === "modal") return fecharModal();
     if (!S.D) return;
-    if (q("#btnApres")) { S.apres = !S.apres; guardar("planner_apres", S.apres ? "1" : "0"); window.__APRES = S.apres; S.etq = ""; S.busca = ""; $("#pBusca").value = ""; carregar(); return toast(S.apres ? "Mostrando tarefas de exemplo" : "Suas tarefas de volta"); }
+    if (q("[data-apres]")) { e.preventDefault(); $("#nav").classList.remove("open"); S.apres = !S.apres; guardar("planner_apres", S.apres ? "1" : "0"); window.__APRES = S.apres; S.etq = ""; S.busca = ""; $("#pBusca").value = ""; carregar(); return toast(S.apres ? "Mostrando tarefas de exemplo" : "Suas tarefas de volta"); }
     if (x = q("[data-novo-abre]")) { const i = $(`[data-novo="${x.dataset.novoAbre}"]`), v = i?.value.trim() || ""; if (i) i.value = ""; const tp = x.dataset.novoAbre === "atual" ? S.col : x.dataset.novoAbre; return editar(null, { tipo: tp, titulo: tp === "habito" ? v : rotTitulo(v), etiquetas: v && tp !== "habito" ? rotEtiquetas(v, S.etqs).join(";") : "" }); }
     if (x = q("#tabbar [data-col]")) { S.col = x.dataset.col; guardar("planner_col", S.col); pintar(); return window.scrollTo({ top: 0 }); }
     if (x = q("[data-etq]")) { e.preventDefault(); S.etq = S.etq === x.dataset.etq ? "" : x.dataset.etq; $("#nav").classList.remove("open"); return pintar(); }
@@ -395,7 +416,7 @@
   // senha trocada na planilha: pede de novo e guarda o que ainda não foi enviado
   const chaveMudou = () => { API.guardarChave(""); const n = FILA.n(); entrada("Digite a sua senha de novo." + (n ? ` ${n === 1 ? "Sua última alteração será enviada" : `Suas ${n} últimas alterações serão enviadas`} assim que você entrar.` : "")); };
   function entrada(msg = "") {
-    semDados(); S.sess = (S.sess || 0) + 1; fecharModal(); $("#nav").innerHTML = ""; document.body.classList.add("entrada");
+    semDados(); S.sess = (S.sess || 0) + 1; destravar(); fecharModal(); $("#nav").innerHTML = ""; document.body.classList.add("entrada");
     if (!API.endereco()) { $("#app").innerHTML = `<div class="ent"><h1>${esc(NOME)}</h1><p>Falta ligar o site à planilha: coloque o endereço do App da Web em <b>config.js</b>.</p><button type="button" class="btn ghost" data-exemplo>Ver com tarefas de exemplo</button></div>`; return; }
     $("#app").innerHTML = `<form class="ent" id="fEnt"><h1>${esc(NOME)}</h1><p>Digite a sua senha. É só na primeira vez em cada aparelho.</p><input type="password" id="iChave" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Sua senha" aria-label="Sua senha"><p class="erro" id="eEnt" role="alert">${esc(msg)}</p><button type="submit" class="btn" id="bEnt">Entrar</button><button type="button" class="btn ghost" data-exemplo>Ver com tarefas de exemplo</button><p class="mut">Esqueceu a senha? Na planilha, menu <b>Planner</b>, opção <b>Escolher minha senha</b>, e crie outra.</p></form>`;
     $("#fEnt").onsubmit = async e => {
@@ -410,11 +431,11 @@
     $("#modalBody").onclick = e => { if (e.target.closest("[data-fecha]")) return fecharModal(); if (e.target.closest("[data-sim]")) { fecharModal(); FILA.limpar(); API.guardarChave(""); try { localStorage.removeItem("planner_cache"); } catch (er) { /* ok */ } entrada(); } };
   }
   async function carregar() {
-    document.body.classList.remove("entrada"); window.__APRES = S.apres; chaveEspaco(); if (S.apres) { abrirDados(exemplo()); return pintar(); }
+    document.body.classList.remove("entrada"); window.__APRES = S.apres; if (!S.apres) S.esp = ler("planner_espaco", "pessoal") === "trabalho" ? "trabalho" : "pessoal"; chaveEspaco(); if (S.apres) { abrirDados(exemplo()); return pintar(); }
     if (!API.configurada()) return entrada();
     const c = ler("planner_cache", null); if (c?.D?.tarefas) { abrirDados(c.D); pintar(); } else { semDados(); esqueleto(); } await sincronizar(!!c);
   }
-  tique(); setInterval(tique, 1000); document.title = NOME; $$(".brand-nome").forEach(b => { b.textContent = NOME; });
+  nevoa(raizH.classList.contains("nevoa")); if (travada()) $("#iTrava").focus(); tique(); setInterval(tique, 1000); document.title = NOME; $$(".brand-nome").forEach(b => { b.textContent = NOME; });
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   carregar();
 })();

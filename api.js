@@ -7,7 +7,7 @@ window.PlannerAPI = (() => {
   const chave = () => { try { return localStorage.getItem(K) || mem; } catch (e) { return mem; } };
   const guardarChave = v => { mem = ""; try { v ? localStorage.setItem(K, v) : localStorage.removeItem(K); } catch (e) { mem = v; /* sem storage: vale até fechar */ } };
   async function chamar(acao, dados = {}, ch = chave()) {
-    if (window.__APRES) throw new Error("Tarefas de exemplo: nada é salvo.");
+    if (window.__APRES && acao !== "entrar") throw new Error("Tarefas de exemplo: nada é salvo.");
     let r; try { r = await fetch(endereco(), { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ ...dados, acao, chave: ch }), redirect: "follow", cache: "no-store", credentials: "omit" }); }
     catch (e) { throw new Error("Não consegui falar com a planilha. Confira a internet. Se ela estiver boa, o acesso do App da Web pode não estar em “Qualquer pessoa”."); }
     const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { throw new Error("A planilha não respondeu direito. Confira se o App da Web está com acesso para “Qualquer pessoa”."); }

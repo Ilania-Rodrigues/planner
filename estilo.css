@@ -3472,3 +3472,16 @@ html.v-bebe .ent{position:relative;margin-top:16vh}html.v-bebe .ent::before{cont
 @media (max-width:700px){.avisos{position:static}.av{flex-wrap:wrap}.av p{flex-basis:calc(100% - 40px)}.av span{width:100%;justify-content:flex-end}.av button{min-height:40px}.av .av-x{width:40px}.relogio{padding:0 9px}.relogio svg,.relogio small{display:none}.relogio b{font-size:15px}.prod .top .pq-busca{min-width:0}}
 
 .troca p{margin:0 0 12px}.troca input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}.troca .erro-t{color:#b03a5f;font-size:14px;min-height:1.4em;margin:8px 2px 4px}html.escuro .troca .erro-t{color:#ff9fbb}
+
+/* ---------------------------------------------------------------- privacidade: cadeado e detalhes desfocados */
+#btnTrava svg,#btnNevoa svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#btnNevoa:not(.on) .risco{display:none}
+html.cofre:not(.escuro) .topacoes>#btnNevoa.on{background:#a9d6fb;color:#1d4a70;box-shadow:none}html.escuro .topacoes>#btnNevoa.on{background:#a9d6fb;color:#14304a}
+.trava{display:none}html.travada body>:not(#trava){visibility:hidden!important}html.travada body>:not(#trava) *{visibility:hidden!important}html.travada body{overflow:hidden}
+html.travada .trava{display:block;position:fixed;inset:0;z-index:9999;overflow:auto;background:var(--bg);padding:16px}html.v-bebe.travada .trava::before{content:"";position:fixed;inset:-30px;background:var(--bg) url(gatos.svg) 0 0/560px;filter:blur(7px)}html.escuro.v-bebe.travada .trava::before{background:linear-gradient(rgba(13,24,41,.86),rgba(13,24,41,.86)),url(gatos.svg) 0 0/560px}
+.trava .ent{text-align:center;box-shadow:0 12px 40px rgba(39,67,92,.18)}.trava time{font:600 44px/1 Fredoka,Figtree,sans-serif;color:var(--brand);font-variant-numeric:tabular-nums}html.escuro .trava time{color:var(--ouro)}
+html.nevoa :where(.pt h3,.pt-notas,.pt-lks,.pt-li li>span,.pt-pe,.pt-meta>*,.pt-mais,.av p,#nav a.tem-ini .lbl,#nav a.tem-ini .pq-ini,.pq-novo input,.pq-busca input,.pagehd [data-limpa],.pe-on li,.modal-box .campo>:not(label),.modal-box .pe-ets input,.modal-box .pe-ets select,.modal-box .pe-ch,.modal-box .ag-lk){filter:blur(6px);transition:filter .16s}
+html.nevoa .aviso .pt-mais{filter:none}
+html.nevoa :is(.pq-novo input,.pq-busca input):is(:focus,:placeholder-shown),html.nevoa .modal-box :is(.campo:focus-within>*,.pe-ets input:focus,.pe-ets select:focus){filter:none}
+html.nevoa :is(.pt,.av,#nav a.tem-ini):is(.vendo,:focus-visible,:has(:focus-visible)) *{filter:none}
+@media (hover:hover){html.nevoa :is(.pt,.av,#nav a.tem-ini,.pq-novo,.pq-busca,.pe-on li,.modal-box .campo,.modal-box .pe-ets li):hover *{filter:none}html.nevoa :is(.pagehd [data-limpa],.pe-on li,.modal-box .pe-ch,.modal-box .ag-lk):hover{filter:none}}
+@media (max-width:700px){.prod .topacoes #btnEtq{display:none}.prod .topacoes{gap:5px}.prod .top{gap:8px;padding-left:12px;padding-right:12px}}

@@ -28,6 +28,9 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 
 Trocar de lado pede a senha toda vez (`pedirTroca`), conferida na planilha. É uma cortina de tela: os dois lados usam a mesma planilha e a mesma cópia no aparelho.
 
+## Privacidade
+Cadeado (`travar`): classe `travada` no `<html>`, aplicada em `tema.js` antes de pintar, esconde tudo e pede a senha; continua bloqueado ao recarregar e em outras abas. Olho (`nevoa`): desfoca os detalhes; aparecem com o mouse em cima ou, no celular, no primeiro toque. "Ver tarefas de exemplo" fica no menu lateral.
+
 ## Relógio e avisos
 `tique()` atualiza o relógio (hora de Brasília). `avisosDeHoje()` avisa sobre diárias e afazeres de hoje com horário: 30 min antes (`ANTES`), na hora e depois, se não foi concluído. Só lê `S.D`, então cada lado vê apenas os próprios avisos. O × dispensa aquele aviso no aparelho, só hoje. Funciona com o Planner aberto; não é notificação do celular.
 
@@ -35,6 +38,6 @@ Trocar de lado pede a senha toda vez (`pedirTroca`), conferida na planilha. É u
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js` (`planner-5` vira `planner-6`), rodar `python3 teste/testar.py` e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js` (`planner-6` vira `planner-7`), rodar `python3 teste/testar.py` e enviar para a `main`.
 - **Codigo.gs**: colar no editor do Apps Script, salvar e ir em Implantar > **Gerenciar implantações** > lápis > Versão: **Nova versão** > Implantar. Usar "Nova implantação" mudaria o endereço e desligaria o site.
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
