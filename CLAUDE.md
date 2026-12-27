@@ -2,6 +2,8 @@
 
 Planner pessoal em português: hábitos, diárias e afazeres (organização do Habitica, sem pontos, ouro ou recompensas). Fale com a dona em português simples, sem jargão.
 
+**Lista do que falta fazer: `BACKLOG.md`.** Leia quando ela falar em backlog, pendências, "o que falta" ou citar um item por número. Pedido novo para depois: acrescente lá.
+
 ## Como funciona
 - **Site**: arquivos estáticos na raiz deste repositório, publicados pelo GitHub Pages (branch `main`, pasta `/ (root)`). Sem etapa de compilação: editou, enviou, publicou.
 - **Dados**: uma planilha no Google Drive da dona, abas `etiquetas` (na tela, "temas"), `tarefas` e `tarefa_registros` (o que foi feito em cada dia).
