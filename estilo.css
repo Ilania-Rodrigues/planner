@@ -3511,3 +3511,4 @@ html.escuro .toast .t-acao{color:#0f1b3d}
 .pt-dias.mes{display:grid;grid-template-columns:repeat(auto-fill,25px);gap:5px}.pt-dias.mes button{width:25px;height:25px;font-size:11.5px}.pt-dias.mes button::after{inset:-3px}
 #pContaB .ag-tipo{align-items:center;margin:0 0 6px}#pContaB .ag-tipo .mut{font-size:13.5px;margin-right:4px}#pContaB .pe-prev{margin:0 0 10px}
 .pt-dias:not(.mes){display:grid;grid-template-columns:repeat(7,minmax(0,29px));gap:6px 5px}.pt-dias:not(.mes) button{width:100%;height:auto;aspect-ratio:1}
+.modal-box .pe-etl{flex:0 1 240px;gap:6px}.modal-box .pe-etl button{width:38px;height:38px;border-radius:50%}.prod .modal-box .pe-etl .pe-etn{width:auto;min-height:38px!important}
