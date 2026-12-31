@@ -77,7 +77,7 @@
     L.forEach((s, i) => {
       if (s.length < 60 && /^(cargos? de |ensino |para )?n[ií]vel\b/i.test(s) || s.length < 60 && /^cargos?.{0,25}n[ií]vel/i.test(s)) { nivel = nivelDe(s) || nivel; buf = []; }
       if (/disciplina|mat[eé]ria|[aá]reas? de conhecimento/i.test(s) && s.length < 90 && /quest/i.test(L.slice(i, i + 5).join(" "))) { ate = i + 60; buf = []; return; }
-      if (i > ate) return; if (/^total\b/i.test(s)) { if (/prova|geral/i.test(s)) ate = -1; buf = []; return; }
+      if (i > ate) return; if (/^total\b.*\d/i.test(s)) { if (/prova|geral/i.test(s)) ate = -1; buf = []; return; }
       const m = /^(\D*?)\s*((?:\d{1,3}(?:[.,]\d+)?\s*)+)(?![\d%])/.exec(s), pre = m ? m[1].trim() : "", u = R.at(-1);
       if (!m || (pre && letras(pre).length < 4)) { buf.push(s); if (buf.length > 5) buf.shift(); return; } const N = m[2].trim().split(/\s+/);
       if (!pre && u && u.fim === i - 1 && !buf.length) { u.N.push(...N); u.fim = i; return; }   // peso e total na linha de baixo
@@ -88,15 +88,15 @@
   }
   /** Só preenche o que o edital diz com clareza. Se achar dois números diferentes para a mesma matéria, deixa vazio para ela escrever. */
   function questoes(L, M) {
-    const semNivel = s => String(s).replace(/[\s\-–(]*n[ií]vel\s+(de\s+)?(m[eé]dio|t[eé]cnico|superior|fundamental).*$/i, ""), Q = quadros(L).map(r => ({ ...r, ks: r.nomes.map(n => palavras(semNivel(n), true)) })), P = {}, todo = L.join(" ");
+    const semNivel = s => String(s).replace(/[\s\-–(]*n[ií]vel\s+(de\s+)?(m[eé]dio|t[eé]cnico|superior|fundamental).*$/i, ""), Q = quadros(L).map(r => ({ ...r, ks: r.nomes.flatMap(n => [n, n.replace(/^conhecimentos? (comuns|gerais|b[aá]sicos)\s+(?=[A-ZÀ-Ý])/i, "")]).map(n => palavras(semNivel(n), true)) })), P = {}, todo = L.join(" ");
     const N = L.map(s => { const m = /^(.{4,110}?)[\s.:–\-]+(\d{1,3})(?:\s+(\d+(?:[.,]\d+)?))?(?:\s+(\d+(?:[.,]\d+)?))?\s*(?:quest[oõ]es)?$/i.exec(s); if (!m) return null; const q = Number(m[2]), a = num(m[3]), b = num(m[4]); return { ks: [palavras(semNivel(m[1]), true)], q, peso: a && b && Math.abs(q * a - b) < .02 ? a : null, nivel: "" }; }).filter(x => x && x.q > 0 && x.q <= 150 && x.ks[0].length);
     for (const [k, re] of [["g", /conhecimentos? (?:gerais|b[aá]sicos)[^.]{0,70}?peso\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/i], ["e", /conhecimentos? espec[ií]ficos[^.]{0,70}?peso\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/i]]) { const m = re.exec(todo); if (m) P[k] = num(m[1]); }
     const um = L => { const c = L.filter((x, i) => L.findIndex(y => y.q === x.q && (y.peso || 1) === (x.peso || 1)) === i), qs = new Set(L.map(x => x.q)); return qs.size === 1 ? c.find(x => x.peso) || c[0] : null; };
     const espec = M.filter(m => /espec/i.test(m.grupo) || /^conhecimentos? espec/i.test(m.nome));
     M.forEach(m => {
-      const k = palavras(semNivel(m.nome), true), nv = nivelDe(m.nome + " " + m.grupo) || (/^t[eé]cnico\b/i.test(m.nome) ? "m" : ""), doNivel = A => { const B = A.filter(x => !nv || !x.nivel || x.nivel === nv); return B.length ? B : A; };
+      const k = palavras(semNivel(m.nome), true), nv = nivelDe(m.nome + " " + m.grupo) || (/^t[eé]cnico\b/i.test(m.nome) ? "m" : ""), doNivel = A => { const B = A.filter(x => !nv || !x.nivel || x.nivel === nv); return B; };
       const melhor = A => { let v = .75, B = []; A.forEach(x => { const n = Math.max(...x.ks.map(y => y.length ? k.filter(w => y.includes(w)).length / Math.max(k.length, y.length) : 0)); if (n > v + .001) { v = n; B = [x]; } else if (n >= v - .001) B.push(x); }); return um(doNivel(B)); };
-      let x = melhor(Q) || melhor(N); if (!x && espec.includes(m)) x = um(doNivel(Q.filter(r => r.nomes.some(n => /espec[ií]fic/i.test(n)) && (espec.length === 1 || r.nomes.some(n => /\bcargo/i.test(n))))));
+      let x = Q.length && nv && Q.some(r => r.nivel) ? melhor(Q) : melhor(Q) || melhor(N); if (!x && espec.includes(m)) x = um(doNivel(Q.filter(r => r.nomes.some(n => /espec[ií]fic/i.test(n)) && (espec.length === 1 || r.nomes.some(n => /\bcargo/i.test(n))))));
       m.questoes = x ? x.q : null; m.peso = x?.peso || (/espec/i.test(m.grupo) ? P.e : /gera|b[aá]sic|comu/i.test(m.grupo) ? P.g : null) || 1;
     });
   }
