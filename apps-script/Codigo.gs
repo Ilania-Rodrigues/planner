@@ -18,10 +18,12 @@ const ABAS = {
 const DB_ESTUDOS = "147RMTCS43U_rQ6gMiEK0tGlbb0YBn-896pDSBFt37gg";
 const ABAS_ESTUDOS = {
   // Marcas: "ok", "na" (não se aplica) ou vazio. t/a = total e acertos; rt/ra = reforço; 1, 2 e 3 = fases.
-  est_materias: "id:t nome:t ordem:n ciclo:b nota:t criado_em:t atualizado_em:t",
-  est_assuntos: "id:t id_materia:t ordem:n grupo:t titulo:t revisao:b material:t semana:t nota:t link:t d1:t teo1:t fla1:t rev1:t que1:t t1:n a1:n rt1:n ra1:n d2:t fla2:t que2:t t2:n a2:n rt2:n ra2:n d3:t fla3:t que3:t t3:n a3:n rt3:n ra3:n criado_em:t atualizado_em:t",
-  est_simulados: "id:t nome:t data:t itens:t redacao:n criado_em:t atualizado_em:t",
-  est_semanas: "id:t inicio:t marcas:t criado_em:t atualizado_em:t",
+  // id_plano: de qual cronograma (est_planos). Vazio = "plano-base", o primeiro, que já existia antes da coluna. elo: chaves que ligam o mesmo assunto em cronogramas diferentes. cai: editais em que o assunto cai
+  est_planos: "id:t nome:t editais:t ordem:n ativo:b ciclo:t volta:n apagado:t criado_em:t atualizado_em:t",
+  est_materias: "id:t nome:t ordem:n ciclo:b nota:t criado_em:t atualizado_em:t id_plano:t",
+  est_assuntos: "id:t id_materia:t ordem:n grupo:t titulo:t revisao:b material:t semana:t nota:t link:t d1:t teo1:t fla1:t rev1:t que1:t t1:n a1:n rt1:n ra1:n d2:t fla2:t que2:t t2:n a2:n rt2:n ra2:n d3:t fla3:t que3:t t3:n a3:n rt3:n ra3:n criado_em:t atualizado_em:t elo:t cai:t",
+  est_simulados: "id:t nome:t data:t itens:t redacao:n criado_em:t atualizado_em:t id_plano:t",
+  est_semanas: "id:t inicio:t marcas:t criado_em:t atualizado_em:t id_plano:t",
   // Editais: um registro por edital e um por matéria dele. topicos: lista em JSON. junto: chave escolhida à mão para dizer "é a mesma matéria que"
   est_editais: "id:t nome:t arquivo:t prova:t ordem:n criado_em:t atualizado_em:t",
   est_edital_materias: "id:t id_edital:t ordem:n grupo:t nome:t questoes:n peso:n topicos:t junto:t criado_em:t atualizado_em:t"
@@ -40,7 +42,7 @@ const ABAS_FLASHCARDS = {
   fla_imagens: "id:t nome:t dados:t criado_em:t atualizado_em:t",
   fla_ajustes: "id:t dados:t criado_em:t atualizado_em:t"
 };
-const VERSAO_ABAS = "6";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
+const VERSAO_ABAS = "7";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
 const TODAS = Object.assign({}, ABAS, ABAS_ESTUDOS, ABAS_FLASHCARDS), COLUNAS = Object.keys(TODAS).reduce((o, k) => { o[k] = TODAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
 
 // ------------------------------------------------------------------ instalação e menu da planilha
@@ -156,9 +158,16 @@ const ACOES = {
   },
   prod_dia: req => { if (!ehData_(req.dia)) throw erro_("validacao", "Dia inválido."); PropertiesService.getScriptProperties().setProperty(req.espaco === "trabalho" ? "ULTIMO_DIA_TRABALHO" : "ULTIMO_DIA", req.dia); return { dia: req.dia }; },
   /** Estudos: tudo de uma vez, mais o ciclo (que mora no Planner, lado pessoal). */
-  est_carregar: () => { const s = nome => ler_(nome).map(x => x.r); return { hoje: hoje_(), materias: s("est_materias"), assuntos: s("est_assuntos"), simulados: s("est_simulados"), semanas: s("est_semanas"), editais: s("est_editais"), edmats: s("est_edital_materias"), ciclo: cicloEstudos_() }; },
+  est_carregar: () => { const s = nome => ler_(nome).map(x => x.r); return { hoje: hoje_(), planos: s("est_planos"), materias: s("est_materias"), assuntos: s("est_assuntos"), simulados: s("est_simulados"), semanas: s("est_semanas"), editais: s("est_editais"), edmats: s("est_edital_materias"), ciclo: cicloEstudos_() }; },
   /** Traz muitos registros de uma vez. O que já existe (mesmo id) não é tocado. */
-  est_importar: req => importar_(["est_materias", "est_assuntos", "est_simulados", "est_semanas", "est_editais", "est_edital_materias"], req.dados),
+  est_importar: req => importar_(["est_planos", "est_materias", "est_assuntos", "est_simulados", "est_semanas", "est_editais", "est_edital_materias"], req.dados),
+  /** Liga assuntos de cronogramas diferentes de uma vez só: { id do assunto: "chave;chave" }. Só mexe na coluna elo. */
+  est_ligar: req => trava_(() => {
+    const mapa = req.elos || {}, sh = aba_("est_assuntos"), cab = cab_(sh), ci = cab.indexOf("id"), ce = cab.indexOf("elo"), n = sh.getLastRow() - 1; if (ci < 0 || ce < 0 || n < 1) return { feito: 0 };
+    const ids = sh.getRange(2, ci + 1, n, 1).getValues(), R = sh.getRange(2, ce + 1, n, 1), v = R.getValues().map(l => [String(l[0] == null ? "" : l[0])]); let k = 0;
+    ids.forEach((l, i) => { const e = mapa[String(l[0])]; if (e === undefined || !/^[\w;-]{0,4000}$/.test(String(e)) || v[i][0] === String(e)) return; v[i][0] = String(e); k++; });
+    if (k) R.setNumberFormat("@").setValues(v); return { feito: k };
+  }),
   /** Flashcards: tudo de uma vez. Das respostas, só as dos últimos dias (limites do dia). O histórico inteiro vem somado em fla_analise. */
   fla_carregar: req => {
     // "marca" muda a cada gravação: se nada mudou desde a última vez, não manda tudo de novo
@@ -226,21 +235,22 @@ function cicloEstudos_() { const L = ler_("tarefas").map(x => x.r).filter(t => t
 function semanaDoCiclo_(t, itens, antes, data) {
   try {
     if (t.repete !== "ciclo") return; const c = cicloEstudos_(); if (!c || c.id !== t.id) return;
-    const d = new Date(data + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); const ini = d.toISOString().slice(0, 10), mats = ler_("est_materias").map(x => x.r), memo = CacheService.getScriptCache();
+    const d = new Date(data + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); const ini = d.toISOString().slice(0, 10), planos = ler_("est_planos").map(x => x.r), at = planos.filter(p => p.ativo === true && !p.apagado)[0], pl = at ? at.id : "plano-base", meu = r => (r.id_plano || "plano-base") === pl, mats = ler_("est_materias").map(x => x.r).filter(meu), memo = CacheService.getScriptCache();
     antes.filter(i => itens[i.id] !== undefined && (i.f === true) !== (itens[i.id] === true)).forEach(i => {
       const m = mats.filter(x => x.ciclo === true && semAcento_(x.nome) === semAcento_(i.t))[0]; if (!m) return;
-      const s = ler_("est_semanas").filter(x => x.r.inicio === ini)[0], k = "ciclo|" + ini + "|" + m.id + "|" + i.id; let M = {}; try { M = JSON.parse(s && s.r.marcas || "{}") || {}; } catch (e) { M = {}; }
+      const s = ler_("est_semanas").filter(x => x.r.inicio === ini && meu(x.r))[0], k = "ciclo|" + ini + "|" + m.id + "|" + i.id; let M = {}; try { M = JSON.parse(s && s.r.marcas || "{}") || {}; } catch (e) { M = {}; }
       if (itens[i.id] === true) { if (M[m.id] === "ok") return; M[m.id] = "ok"; memo.put(k, "1", 900); } else { if (!memo.get(k)) return; delete M[m.id]; memo.remove(k); }
-      if (s) { s.r.marcas = JSON.stringify(M); s.r.atualizado_em = agora_(); gravarLinha_("est_semanas", s.linha, s.r); } else gravarNova_("est_semanas", { id: "sem-" + ini, inicio: ini, marcas: JSON.stringify(M) });
+      if (s) { s.r.marcas = JSON.stringify(M); s.r.atualizado_em = agora_(); gravarLinha_("est_semanas", s.linha, s.r); } else gravarNova_("est_semanas", { id: "sem-" + ini + (pl === "plano-base" ? "" : "-" + pl.slice(0, 8)), id_plano: pl === "plano-base" ? "" : pl, inicio: ini, marcas: JSON.stringify(M) });
     });
   } catch (e) { console.warn("semana do ciclo: " + (e && e.message || e)); }
 }
-function tabela_(t) { if (["etiquetas", "tarefas", "est_materias", "est_assuntos", "est_simulados", "est_semanas", "est_editais", "est_edital_materias", "fla_baralhos", "fla_cartas", "fla_riscos", "fla_ajustes"].indexOf(t) < 0) throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
+function tabela_(t) { if (["etiquetas", "tarefas", "est_planos", "est_materias", "est_assuntos", "est_simulados", "est_semanas", "est_editais", "est_edital_materias", "fla_baralhos", "fla_cartas", "fla_riscos", "fla_ajustes"].indexOf(t) < 0) throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
 
 /** Estudos: confere os dados antes de gravar. */
 function regrasEstudos_(tab, r) {
   Object.keys(r).forEach(k => { if (typeof r[k] === "string" && r[k].length > 45000) throw erro_("validacao", "Texto grande demais."); });
   const num = (c, max) => { if (r[c] === "" || r[c] == null) { r[c] = null; return; } const n = Math.round(Number(r[c])); if (isNaN(n) || n < 0 || n > max) throw erro_("validacao", "Número inválido."); r[c] = n; }, obj = (c, v) => { try { const o = JSON.parse(r[c] || v); if (!o || typeof o !== "object") throw 0; } catch (e) { throw erro_("validacao", "Dados inválidos."); } };
+  if (tab === "est_planos") { r.nome = String(r.nome || "").trim(); if (!r.nome || r.nome.length > 120) throw erro_("validacao", "Dê um nome para o cronograma."); obj("editais", "[]"); if (!lista_(r.ciclo)) throw erro_("validacao", "Fila inválida."); num("volta", 99999); }
   if (tab === "est_materias") { r.nome = String(r.nome || "").trim(); if (!r.nome) throw erro_("validacao", "Dê um nome para a matéria."); }
   if (tab === "est_assuntos") {
     r.titulo = String(r.titulo || "").trim(); if (!r.titulo) throw erro_("validacao", "Dê um nome para o assunto."); if (r.link && !/^https?:\/\//i.test(r.link)) throw erro_("validacao", "O link precisa começar com http:// ou https://.");
@@ -270,7 +280,7 @@ function importar_(tabs, dados) {
   return trava_(() => {
     const feito = {}; tabs.forEach(tab => {
       const L = dados && dados[tab]; if (!Array.isArray(L) || !L.length) return; const tem = {}; ler_(tab).forEach(x => { tem[x.r.id] = 1; });
-      const novos = L.filter(r => /^[\w-]{8,64}$/.test(String(r.id || "")) && !tem[r.id] && (tem[r.id] = 1)).map(r => { const o = {}; COLUNAS[tab].forEach(c => { o[c.nome] = r[c.nome] === undefined ? null : r[c.nome]; }); if (tab === "fla_cartas" || tab === "fla_imagens" || /^est_edita/.test(tab)) regras_(tab, o); if (tab === "fla_baralhos" && !o.id_pai) o.id_pai = ""; o.criado_em = o.atualizado_em = agora_(); return o; }); if (!novos.length) { feito[tab] = 0; return; }
+      const novos = L.filter(r => /^[\w-]{8,64}$/.test(String(r.id || "")) && !tem[r.id] && (tem[r.id] = 1)).map(r => { const o = {}; COLUNAS[tab].forEach(c => { o[c.nome] = r[c.nome] === undefined ? null : r[c.nome]; }); if (tab === "fla_cartas" || tab === "fla_imagens" || /^est_(edita|planos)/.test(tab)) regras_(tab, o); if (tab === "fla_baralhos" && !o.id_pai) o.id_pai = ""; o.criado_em = o.atualizado_em = agora_(); return o; }); if (!novos.length) { feito[tab] = 0; return; }
       const sh = aba_(tab), n = sh.getLastRow() + 1; if (n + novos.length - 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), novos.length + 200);
       const cab = cab_(sh), v = novos.map(r => cab.map(c => paraCelula_(r[c]))); sh.getRange(n, 1, v.length, v[0].length).setNumberFormat("@").setValues(v); feito[tab] = v.length;
     }); return { feito: feito };
