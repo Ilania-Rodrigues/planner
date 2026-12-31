@@ -153,6 +153,8 @@ function garantirAbas_() {
 | Senha ou chave do Planner | Só ela vê e troca |
 | Credencial vencida ou cancelada | Repetir o 1.4 |
 
+**Credencial vencida e ela sem computador para renovar (feito em 31/12/2026, com o sim dela):** dá para publicar pelo Chrome dela, no editor do Apps Script. Só com autorização na hora. Conferir que o código de lá é igual ao último publicado, trocar pelo `Codigo.gs` já enviado à `main` (igual, letra por letra), salvar, Implantar > Gerenciar implantações > editar a mesma > Nova versão, e conferir os sites. Se quebrar, voltar para a versão anterior na mesma janela. A credencial continua vencida no Actions até ela renovar.
+
 ## Se der problema
 | Aviso no Actions | O que fazer |
 |---|---|
