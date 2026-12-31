@@ -40,17 +40,19 @@ window.PROVA = P => {
   // ------------------------------------------------------------------ simulado comparado com a prova
   const doEd = id => P.PL.edmats(id), pts = m => (m.questoes || 0) * (m.peso || 1), completo = id => { const M = doEd(id); return M.length > 0 && M.every(m => m.questoes != null) && M.some(m => m.questoes > 0); };
   /** As matérias do cronograma que correspondem a uma matéria do edital (nomes podem ser diferentes). */
-  const minhas = m => { if (P.PL.ehProprio(m.id_edital)) return P.mats().filter(x => "em-" + x.id === m.id); const k = m.junto || L.chave(window.MONTAR.nomeLimpo(m.nome)); return P.mats().filter(x => L.mesma(k, L.chave(x.nome))); };
+  let dono = null; const suas = () => dono ? S.D.materias.filter(x => P.PL.pid(x) === dono.p || dono.I.includes(x.id)) : P.mats();
+  const minhas = m => { if (P.PL.ehProprio(m.id_edital)) return suas().filter(x => "em-" + x.id === m.id); const k = m.junto || L.chave(window.MONTAR.nomeLimpo(m.nome)); return suas().filter(x => L.mesma(k, L.chave(x.nome))); };
   /** O edital que serve de modelo: o da prova mais próxima. */
   const modelo = () => { const h = P.hoje(), E = editais().filter(e => completo(e.id)); return E.filter(e => e.prova && e.prova >= h).sort((a, b) => a.prova.localeCompare(b.prova))[0] || E[0]; };
-  function avaliar(s) {
+  function avaliar(s) { dono = { p: P.PL.pid(s), I: json(s.itens, []).map(i => i.m) }; try { return conta(s); } finally { dono = null; } }
+  function conta(s) {
     const e = S.D.editais.find(x => x.id === s.id_edital); if (!e || !completo(e.id)) return null; const I = json(s.itens, []), R = json(e.regras, {}), usados = new Set(), G = {}, linhas = doEd(e.id).map(m => { const X = minhas(m).filter(x => !usados.has(x.id)), it = I.filter(i => X.some(x => x.id === i.m) && i.q > 0); it.forEach(i => usados.add(i.m)); const q = it.reduce((n, i) => n + i.q, 0), a = it.reduce((n, i) => n + (i.a || 0), 0); return { m, q, a, caiu: q > 0, vale: pts(m), fez: q ? a / q * pts(m) : 0, p: q ? Math.round(a / q * 100) : null, ids: X.map(x => x.id) }; });
     const C = linhas.filter(l => l.caiu); if (!C.length) return { e, linhas, vazio: true }; const vale = C.reduce((n, l) => n + l.vale, 0), fez = C.reduce((n, l) => n + l.fez, 0), pc = fez / vale * 100, ruim = [];
     if (R.t && pc < R.t) ruim.push(`total com ${dec(pc)}% (precisa de ${R.t}%)`); if (R.m) C.filter(l => l.a / l.q * 100 < R.m).forEach(l => ruim.push(`${l.m.nome} com ${l.p}% (precisa de ${R.m}%)`)); if (R.g) { C.forEach(l => { const g = G[l.m.grupo] ||= { v: 0, f: 0 }; g.v += l.vale; g.f += l.fez; }); Object.entries(G).forEach(([n, g]) => { if (g.f / g.v * 100 < R.g) ruim.push(`${n || "uma parte"} com ${dec(g.f / g.v * 100)}% (precisa de ${R.g}%)`); }); }
     return { e, linhas, C, vale, fez, pc, ruim, regra: !!(R.t || R.m || R.g), falta: linhas.filter(l => !l.caiu && l.m.questoes > 0), outras: C.filter(l => l.q !== l.m.questoes), pior: [...C].sort((a, b) => (b.vale - b.fez) - (a.vale - a.fez))[0] };
   }
   function resultado(s) {
-    const r = avaliar(s); if (!r) return editais().length && !s.id_edital ? `<p class="mut pv-dica">Toque no lápis e escolha a prova em “Comparar com” para saber se foi bem.</p>` : ""; if (r.vazio) return `<p class="mut">Nenhuma matéria deste simulado cai em ${esc(r.e.nome)}.</p>`; const tudoCaiu = !r.falta.length;
+    const r = avaliar(s); if (!r) return !P.PL.todas() && editais().length && !s.id_edital ? `<p class="mut pv-dica">Toque no lápis e escolha a prova em “Comparar com” para saber se foi bem.</p>` : ""; if (r.vazio) return `<p class="mut">Nenhuma matéria deste simulado cai em ${esc(r.e.nome)}.</p>`; const tudoCaiu = !r.falta.length;
     return `<div class="pv-r"><p class="pv-g"><b>${dec(r.fez)}</b> de ${dec(r.vale)} pontos <span class="pc ${P.tom(Math.round(r.pc))}">${Math.round(r.pc)}%</span><small class="seg">Se fosse a prova de ${esc(r.e.nome)}${tudoCaiu ? "" : ", só com o que caiu aqui"}</small></p>
       ${r.regra ? r.ruim.length ? `<p class="pv-s mau"><b>Abaixo do mínimo:</b> ${esc(r.ruim.join("; "))}.</p>` : `<p class="pv-s ok"><b>Passou do mínimo do edital.</b> A vaga ainda depende da classificação.</p>` : `<p class="pv-s">Falta a nota mínima deste edital. Escreva em Questões e pontos, no Resumo.</p>`}
       ${r.pior && r.pior.vale - r.pior.fez >= 1 ? `<p>Onde dá para ganhar mais: <b class="seg">${esc(r.pior.m.nome)}</b>, faltaram ${dec(r.pior.vale - r.pior.fez)} pontos.</p>` : ""}
@@ -65,6 +67,23 @@ window.PROVA = P => {
     $("#caixa .ts.ed").addEventListener("input", e => { e.target.dataset.mexeu = 1; }); sel.onchange = () => aplica(false); aplica(true);
   }
 
+  // ------------------------------------------------------------------ Todas as matérias: histórico dos simulados de todos os cronogramas, inclusive dos apagados
+  const F = { p: "", m: "" };
+  function historico() {
+    const T0 = S.D.simulados.map(s => ({ s, p: P.PL.pid(s), I: json(s.itens, []).filter(i => i.q > 0).map(i => ({ ...i, g: P.PL.tudo().grupo(i.m) || { id: "?", nome: "Matéria apagada" } })) })).sort((a, b) => String(a.s.data).localeCompare(String(b.s.data))); if (!T0.length) return `<section class="bloco vazio"><img src="../vazio.svg" alt="" width="130"><p>Nenhum simulado ainda. Os que você registrar em qualquer cronograma aparecem aqui.</p></section>`;
+    const Ps = [...new Set(T0.map(x => x.p))], Ms = [...new Map(T0.flatMap(x => x.I.map(i => [i.g.id, i.g.nome])))].sort((a, b) => a[1].localeCompare(b[1])); if (!Ps.includes(F.p)) F.p = ""; if (!Ms.some(m => m[0] === F.m)) F.m = "";
+    const soma = I => { const q = I.reduce((n, i) => n + i.q, 0), a = I.reduce((n, i) => n + (i.a || 0), 0); return { q, a, p: q ? Math.round(a / q * 100) : null }; }, dif = (a, b) => b == null || a == null ? "" : a === b ? "igual" : `${a > b ? "subiu" : "caiu"} ${Math.abs(a - b)}`, pil = p => `<span class="pc ${P.tom(p)}">${p == null ? "–" : p + "%"}</span>`;
+    const V = T0.filter(x => !F.p || x.p === F.p).map(x => ({ ...x, I: x.I.filter(i => !F.m || i.g.id === F.m) })).filter(x => x.I.length).map(x => ({ ...x, t: soma(x.I) })), tot = soma(V.flatMap(x => x.I)), ult = V.at(-1), mel = V.reduce((m, x) => !m || x.t.p > m.t.p ? x : m, null), onde = x => esc(P.PL.nomeTodo(x.p)) + (P.PL.vivo(x.p) ? "" : " (apagado)"), dt = s => s.data ? s.data.slice(8, 10) + "/" + s.data.slice(5, 7) + "/" + s.data.slice(2, 4) : "";
+    const PM = Ms.map(([id, n]) => { const L = V.map(x => soma(x.I.filter(i => i.g.id === id))).filter(t => t.q); return { id, n, L, t: soma(L) }; }).filter(m => m.L.length).sort((a, b) => a.t.p - b.t.p);
+    const sel = (n, r, t, L) => `<label class="cp"><span>${r}</span><select data-hf="${n}"><option value="">${t}</option>${L.map(([v, x]) => `<option value="${esc(v)}" ${F[n] === v ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></label>`;
+    return `<section class="bloco"><div class="bt"><h2>Desempenho nos simulados</h2><p>Os simulados de todos os cronogramas, inclusive dos que você apagar.</p></div><div class="d2">${sel("p", "Cronograma", "Todos", Ps.map(p => [p, P.PL.nomeTodo(p) + (P.PL.vivo(p) ? "" : " (apagado)")]))}${sel("m", "Matéria", "Todas", Ms)}</div>
+      ${V.length ? `<p class="pv-g"><b>${tot.a}</b> de ${tot.q} questões ${pil(tot.p)}<small>em ${V.length} ${V.length === 1 ? "simulado" : "simulados"}</small></p>${V.length > 1 ? `<p>${mel === ult ? `O último, de ${dt(ult.s)}, foi o melhor até agora: ${ult.t.p}%.` : `Melhor: ${mel.t.p}%, em ${dt(mel.s)}. Último: ${ult.t.p}%, em ${dt(ult.s)}.`}</p>` : ""}
+      <h3 class="pl-h">Do mais antigo para o mais novo</h3><div class="lm">${V.map((x, k) => `<div class="li"><b class="seg">${esc(x.s.nome || "Simulado")}<small class="pl-lin mut">${[dt(x.s), onde(x)].filter(Boolean).join(", ")}</small></b><span class="ba"><i style="width:${x.t.p}%"></i></span><em>${k ? dif(x.t.p, V[k - 1].t.p) : ""}</em><span class="qa">${x.t.a}/${x.t.q}</span>${pil(x.t.p)}</div>`).join("")}</div>` : "<p>Nenhum simulado com esse filtro.</p>"}</section>
+    ${PM.length && !F.m ? `<section class="bloco"><div class="bt"><h2>Por matéria</h2><p>Da mais fraca para a mais forte: as de cima são as que mais pedem estudo. Toque em uma para ver só ela.</p></div><div class="lm">${PM.map(m => `<button type="button" class="li" data-hm="${m.id}"><b class="seg">${esc(m.n)}</b><span class="ba"><i style="width:${m.t.p}%"></i></span><em>${m.L.length > 1 ? dif(m.L.at(-1).p, m.L.at(-2).p) : ""}</em><span class="qa">${m.t.a}/${m.t.q}</span>${pil(m.t.p)}</button>`).join("")}</div></section>` : ""}`;
+  }
+  document.addEventListener("change", e => { const k = e.target.dataset?.hf; if (k) { F[k] = e.target.value; P.pintar(); } });
+  document.addEventListener("click", e => { const h = e.target.closest("[data-hm]"); if (h && S.D) { F.m = h.dataset.hm; P.pintar(); window.scrollTo(0, 0); } });
+
   document.addEventListener("click", e => { const b = e.target.closest("[data-pv]"); if (!b || !S.D) return; if (b.dataset.pv === "datas") editarDatas(b.dataset.id); if (b.dataset.pv === "tudo") { tudo = !tudo; P.pintar(); } if (b.dataset.pv === "ler") lerArquivo(b.dataset.id); });
-  return { agenda, resultado, seletor, ligarForm, avaliar, ehProva };
+  return { historico, filtroP: () => F.p, agenda, resultado, seletor, ligarForm, avaliar, ehProva };
 };

@@ -39,13 +39,15 @@
     T.forEach(a => T.forEach(b => { if (a === b || fora.has(a) || fora.has(b) || a.cai.some(i => b.cai.includes(i)) && !b.cai.every(i => a.cai.includes(i) && a.cai.length > 1)) return; const perto = a.mat === b.mat; if (dentro(b.c, a.c) && (perto || a.c.length === b.c.length) && (a.c.length > b.c.length || a.titulo.length >= b.titulo.length)) return junta(a, b); if (!a.c.length && !b.c.length && a.titulo.length >= b.titulo.length && perto && L.parecidos(a.w, b.w, false)) junta(a, b); }));
     G.forEach(g => { g.assuntos = g.assuntos.filter(a => !fora.has(a)); g.cai = [...new Set([...g.cai, ...g.assuntos.flatMap(a => a.cai)])]; }); return G.filter(g => g.assuntos.length);
   }
-  /** Para cada assunto novo, os que já existem e fazem parte dele. antigos: [{ id, titulo, grupo, materia }]. inteiro = tudo do assunto novo já está coberto; se não, é "só uma parte". */
+  /** Para cada assunto novo, os que já existem e fazem parte dele. antigos: [{ ref, titulo, grupo, materia, p }], p = cronograma. inteiro = tudo do assunto novo já está coberto; se não, é "só uma parte".
+      grupos = os que cobrem tudo sozinhos, um grupo por cronograma. maior = quando não há igual, os antigos que incluem este (Regência inclui Regência Verbal). */
   function ligar(G, antigos) {
     const V = antigos.map(a => { let c = conceitos(a.titulo, a.materia); if (!c.length && a.grupo && L.chave(a.materia) === "matfin") { const d = conceitos(a.grupo, a.materia); if (d.length === 1) c = d; } return { a, c, w: L.palavras(a.titulo), k: L.chave(a.materia) }; });
     G.forEach(g => g.assuntos.forEach(n => {
       let R = n.c.length ? V.filter(v => dentro(v.c, n.c)) : [], tem = new Set(R.flatMap(v => v.c)), inteiro = R.length > 0 && n.c.every(x => tem.has(x));
       if (!R.length && !n.c.length) { R = V.filter(v => !v.c.length && L.parecidos(n.w, v.w, false) && L.mesma(v.k, g.k)); inteiro = R.length > 0 && n.w.filter(x => R.some(v => v.w.includes(x))).length / Math.max(1, n.w.length) >= .7; }
-      n.liga = R.map(v => v.a); n.inteiro = inteiro;
+      const G0 = {}; R.forEach(v => (G0[v.a.p || ""] ||= []).push(v)); const cobre = X => n.c.length ? n.c.every(x => X.some(v => v.c.includes(x))) : n.w.filter(x => X.some(v => v.w.includes(x))).length / Math.max(1, n.w.length) >= .7;
+      n.liga = R.map(v => v.a); n.inteiro = inteiro; n.grupos = inteiro ? Object.values(G0).filter(cobre).map(X => X.map(v => v.a)) : []; n.maior = !inteiro && n.c.length ? V.filter(v => v.c.length > n.c.length && dentro(n.c, v.c)).map(v => v.a) : [];
     })); return G;
   }
   /** Fila do ciclo: da mais pesada para a mais leve; a que pesa bem mais que a média aparece 2 ou 3 vezes, espalhada. */
