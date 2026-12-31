@@ -53,9 +53,16 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
   - Ordem: soma da parte dos pontos (questões x peso) em cada edital, da mais pesada para a mais leve.
   - "Questões e pontos" (pedido dela, embaixo do quadro do que cai): por edital, ela digita questões, quanto vale cada uma ou o total da matéria (`peso` = total ÷ questões). Pesada, média ou leve compara com a parte que cada uma teria se todas valessem igual (1,2x e 0,8x). Porcentagem só com o edital todo preenchido. Serve de base para ela montar a ordem dos estudos.
   - O leitor preenche questões e peso quando o edital diz com clareza (`quadros` e `questoes` em `leitor.js`: entende tabela com nome quebrado em linhas e uma tabela por nível). Achou dois números para a mesma matéria: deixa vazio para ela (pedido dela).
-  - Existiu uma parte "Cronograma" ao lado; ela mandou tirar e esquecer (31/12/2026). Não recriar nem sugerir.
+  - Existiu uma parte "Cronograma" (passo a passo da vez) ao lado de Editais; ela mandou tirar (31/12/2026). Não recriar. Hoje "cronograma" é o conjunto de matérias de um edital, abaixo.
   - Planilha com `Codigo.gs` antigo (sem as abas novas): os editais esperam no aparelho (`estudos_editais_espera`, `comEditais` em `estudos.js`) e são enviados sozinhos depois.
   - O site não muda o ciclo nem cria matéria sozinho a partir do edital.
+- **Cronogramas por edital** (pedido da dona, 31/12/2026): coluna da direita (faixa em cima, em tela estreita). `estudos/planos.js` (tela e regras), `estudos/montar.js` (monta a partir dos editais, funções puras).
+  - `est_planos` guarda cada cronograma. Matérias, simulados e semanas têm `id_plano`; **vazio = `plano-base`**, o primeiro (o que ela já estudava antes). Nunca preencher essas linhas antigas. Em `estudos.js`, usar `mats()`, `meus()` e `daqui()`, nunca `S.D.materias` direto para mostrar.
+  - Criar: ela escolhe um ou mais editais e como entra o que já estudou (tudo igual, teoria e flashcards, só teoria, zero). Assunto repetido entre editais entra uma vez (`cai` = editais, `nota` = o que inclui). Ela confere os pares antes.
+  - O dicionário `CONCEITOS` de `montar.js` diz o que é o mesmo conteúdo com outro nome. Edital novo ligou errado ou deixou de ligar: acrescente lá, com teste.
+  - **Assuntos ligados**: chave em comum em `elo` (várias separadas por `;`). Marcar um passo em um marca nos outros cronogramas; um assunto que junta vários só é marcado quando todos estão prontos. Desmarcar nunca apaga o que já estava feito em outro. Acertos de questões não são copiados depois de criado.
+  - **Ciclo**: cada cronograma guarda a sua fila (`ciclo`, `volta`). A do "Estudando agora" (`ativo`) é a do card do Planner; trocar guarda a fila anterior e devolve igual (`estudar`). Matéria pesada aparece 2 ou 3 vezes na fila.
+  - **Apagar** só marca `apagado`: nada sai da planilha e os outros não mudam. O que está em estudo não pode ser apagado.
 - Marcas são `ok`, `na` (não precisa) ou vazio. `t`/`a` = total e acertos, `rt`/`ra` = reforço, número = fase. O 15 (30 e 40 nas outras fases) é só meta: se ela escreve os acertos sem o total, entra a meta, e ela pode trocar. Revisão cumulativa não conta no edital. Redação: mínimo 70, nota de 0 a 100.
 - **Os dados de estudo dela nunca entram neste repositório** (é público). `teste/estudos.py` usa dados inventados.
 
@@ -101,7 +108,7 @@ Cadeado (`travar`): classe `travada` no `<html>`, aplicada em `tema.js` antes de
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/agenda.py`, `python3 teste/estudos.py`, `python3 teste/editais.py` (precisa de `pip install reportlab`) e `python3 teste/flashcards.py`, e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/agenda.py`, `python3 teste/estudos.py`, `python3 teste/editais.py` (precisa de `pip install reportlab`), `python3 teste/planos.py` e `python3 teste/flashcards.py`, e enviar para a `main`.
 - **Codigo.gs**: editar aqui, testar e enviar para a `main`; o Actions publica na mesma implantação. **Não editar no editor do Apps Script.**
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
 

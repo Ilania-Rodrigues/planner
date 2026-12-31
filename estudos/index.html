@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="../comum.css">
   <link rel="stylesheet" href="estudos.css">
   <link rel="stylesheet" href="editais.css">
+  <link rel="stylesheet" href="planos.css">
   <link rel="stylesheet" href="../vida/gatas.css">
   <link rel="stylesheet" href="../gata.css">
 </head>
@@ -34,13 +35,15 @@
       <button type="button" class="ib" id="btnNevoa" title="Desfocar os detalhes" aria-label="Desfocar os detalhes"><svg viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/><path class="risco" d="M4 20L20 4"/></svg></button>
       <button type="button" class="ib" id="btnTema" title="Claro ou escuro" aria-label="Claro ou escuro"><svg viewBox="0 0 24 24"><path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></svg></button></div>
   </header>
-  <main id="app"></main>
+  <div class="pal"><aside id="lado" aria-label="Cronogramas" hidden></aside><main id="app"></main></div>
   <div class="modal" id="modal" hidden><div role="dialog" aria-modal="true" id="caixa"></div></div>
   <div class="toast" id="toast" role="status" hidden></div>
   <section class="trava" id="trava" aria-label="Tela bloqueada"><form class="ent" id="fTrava" autocomplete="off"><time id="travaHora"></time><h1>Tela bloqueada</h1><p>Digite a sua senha para voltar de onde parou.</p><input type="password" id="iTrava" autocomplete="off" placeholder="Sua senha" aria-label="Sua senha"><p class="erro" id="eTrava" role="alert"></p><button type="submit" class="btn">Desbloquear</button></form></section>
   <script src="../api.js"></script>
   <script src="../fila.js"></script>
   <script src="leitor.js"></script>
+  <script src="montar.js"></script>
+  <script src="planos.js"></script>
   <script src="editais.js"></script>
   <script src="estudos.js"></script>
   <script src="../gata-desenho.js"></script>
