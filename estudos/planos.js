@@ -9,7 +9,7 @@ window.PLANOS = P => {
     const T = S.D.planos || [], V = T.filter(p => !p.apagado); if (!T.some(p => p.id === BASE) && (!V.length || S.D.materias.some(m => pid(m) === BASE))) V.unshift({ id: BASE, nome: "Meu cronograma", editais: "[]", ordem: 0, ativo: !V.some(p => p.ativo), ciclo: "[]", volta: 0, virt: true });
     return V.sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
   }
-  const ativo = () => { const V = lista(); return V.find(p => p.ativo) || V[0]; }, atual = () => lista().find(p => p.id === S.plano) || ativo(), id = () => atual().id, nome = i => lista().find(p => p.id === i)?.nome || "";
+  const ativo = () => { const V = lista(); return V.find(p => p.ativo) || V[0]; }, atual = () => lista().find(p => p.id === S.plano) || ativo(), id = () => atual().id, editais = () => json(atual().editais, []).map(i => S.D.editais.find(e => e.id === i)).filter(Boolean), nome = i => lista().find(p => p.id === i)?.nome || "";
   function mudarPlano(p, c) { if (p.virt) { const { virt, ...r } = p; P.criar("est_planos", { ...r, ...c }); } else P.mudar("est_planos", p, c); }
 
   // ------------------------------------------------------------------ ciclo: o do Planner é o do cronograma que está sendo estudado; os outros guardam a própria fila
@@ -54,8 +54,8 @@ window.PLANOS = P => {
   }
   const abrir = i => { S.plano = i; P.guardar("estudos_plano", i); S.tudo = false; if (S.aba === "editais") P.ir("resumo"); else P.pintar(); };
   function editar(i) {
-    const p = lista().find(x => x.id === i), av = ativo().id === i; P.janela(`<form autocomplete="off">${P.topoJ("Editar cronograma")}${P.cpo("Nome", `<input name="nome" required maxlength="80" value="${esc(p.nome)}">`)}${av ? '<p class="mut">É o que você está estudando agora. Para apagar, escolha antes outro em “Estudar este agora”.</p>' : '<p class="mut">Apagar tira só este cronograma. O que você marcou nos outros continua igual.</p>'}<p class="erro" id="eJ" role="alert"></p><div class="jp">${av ? "" : '<button type="button" class="btn perigo" data-apaga>Apagar cronograma</button>'}<span></span><button type="button" class="btn ghost" data-fecha>Cancelar</button><button type="submit" class="btn">Salvar</button></div></form>`);
-    $("#caixa").onsubmit = e => { e.preventDefault(); const n = new FormData(e.target).get("nome").trim(); if (!n) return; if (lista().some(x => x.id !== i && sem(x.nome) === sem(n))) { $("#eJ").textContent = "Já existe um cronograma com esse nome."; return; } mudarPlano(p, { nome: n }); P.fechar(); P.pintar(); };
+    const p = lista().find(x => x.id === i), av = ativo().id === i; P.janela(`<form autocomplete="off">${P.topoJ("Editar cronograma")}${P.cpo("Nome", `<input name="nome" required maxlength="80" value="${esc(p.nome)}">`)}${S.D.editais.length ? `<fieldset><legend>Editais deste cronograma (para as datas e os pontos)</legend>${S.D.editais.map(e => `<label class="ck"><input type="checkbox" name="e_${e.id}" ${json(p.editais, []).includes(e.id) ? "checked" : ""}> ${esc(e.nome)}</label>`).join("")}</fieldset>` : ""}${av ? '<p class="mut">É o que você está estudando agora. Para apagar, escolha antes outro em “Estudar este agora”.</p>' : '<p class="mut">Apagar tira só este cronograma. O que você marcou nos outros continua igual.</p>'}<p class="erro" id="eJ" role="alert"></p><div class="jp">${av ? "" : '<button type="button" class="btn perigo" data-apaga>Apagar cronograma</button>'}<span></span><button type="button" class="btn ghost" data-fecha>Cancelar</button><button type="submit" class="btn">Salvar</button></div></form>`);
+    $("#caixa").onsubmit = e => { e.preventDefault(); const D = new FormData(e.target), n = D.get("nome").trim(); if (!n) return; if (lista().some(x => x.id !== i && sem(x.nome) === sem(n))) { $("#eJ").textContent = "Já existe um cronograma com esse nome."; return; } mudarPlano(p, { nome: n, editais: JSON.stringify(S.D.editais.filter(x => D.get("e_" + x.id)).map(x => x.id)) }); P.fechar(); P.pintar(); };
     $("#caixa").onclick = e => { const b = e.target.closest("[data-apaga]"); if (b) P.certeza(b, "Toque de novo para apagar", () => { mudarPlano(p, { apagado: P.hoje() }); P.fechar(); abrir(ativo().id); P.toast(`${p.nome} saiu da lista.`, () => { const q = S.D.planos.find(x => x.id === i); P.mudar("est_planos", q, { apagado: "" }); abrir(i); }); }); };
   }
 
@@ -99,5 +99,5 @@ window.PLANOS = P => {
   }
 
   document.addEventListener("click", e => { const b = e.target.closest("[data-pl]"); if (!b || !S.D) return; const i = b.dataset.id; ({ novo, abre: () => abrir(i), estudar: () => estudar(i), editar: () => editar(i), fila: editarFila, arquivo: () => { P.fechar(); P.ir("editais"); $("#edtArq")?.click(); } })[b.dataset.pl]?.(); });
-  return { BASE, pid, grava, lista, ativo, atual, id, nome, ciclo, mudarFila, propagar, etiquetas, formLigar, salvarLigar, pintarLado, ligados };
+  return { editais, BASE, pid, grava, lista, ativo, atual, id, nome, ciclo, mudarFila, propagar, etiquetas, formLigar, salvarLigar, pintarLado, ligados };
 };

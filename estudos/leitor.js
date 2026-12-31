@@ -104,7 +104,31 @@
   const ORGAOS = ["Banco Central do Brasil", "Banco do Nordeste", "Caixa Econômica Federal", "Banco do Brasil", "Banco da Amazônia", "Banestes", "Banrisul"];
   function nomeDe(L, arquivo) { const c = sem(L.slice(0, 60).join(" ")), o = ORGAOS.map(n => [c.indexOf(sem(n)), n]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0])[0]; if (o) return o[1]; const p = L.slice(0, 15).find(s => /^(prefeitura|c[aâ]mara|governo|minist[eé]rio|tribunal|universidade|secretaria|instituto|banco)\b/i.test(s) && s.length < 90); return p ? titulo(p) : limpo(String(arquivo || "Edital").replace(/\.\w+$/, "").replace(/[_\-]+/g, " ")).slice(0, 80); }
   /** colado = a pessoa colou só o conteúdo: se não achar o título "conteúdo programático", lê o texto todo. */
-  function ler(L, arquivo, colado) { const M = secao(L) || (colado ? separar(L) : null) || []; questoes(L, M); return { nome: nomeDe(L, arquivo), materias: M, vazio: !M.length && letras(L.join("")).length < 400 && !colado }; }
+  function ler(L, arquivo, colado) { const M = secao(L) || (colado ? separar(L) : null) || []; questoes(L, M); return { nome: nomeDe(L, arquivo), datas: colado ? [] : datas(L), regras: minimos(L, M), materias: M, vazio: !M.length && letras(L.join("")).length < 400 && !colado }; }
+
+  // ------------------------------------------------------------------ datas e nota mínima
+  const MES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"], RD = /(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})|(\d{1,2})[ºo°]?\s+de\s+(janeiro|fevereiro|mar[cç]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(\d{4})/gi;
+  function achaDatas(s) { return [...s.matchAll(RD)].map(m => { const d = m[1] ? [m[3], m[2], m[1]] : [m[6], MES.indexOf(sem(m[5])) + 1, m[4]], iso = d.map((x, i) => String(x).padStart(i ? 2 : 4, "0")).join("-"), ok = !isNaN(new Date(iso + "T12:00:00Z")) && new Date(iso + "T12:00:00Z").toISOString().slice(0, 10) === iso; return ok && { d: iso, i: m.index, f: m.index + m[0].length }; }).filter(Boolean); }
+  const horas = s => [...s.matchAll(/\b([01]?\d|2[0-3])\s*(?:h(?:oras?)?|:)\s*([0-5]\d)?(?!\d)/gi)].filter(m => /h/i.test(m[0]) || m[2]).map(m => m[1].padStart(2, "0") + ":" + (m[2] || "00"));
+  /** Datas do concurso: primeiro o quadro "Cronograma"; se não houver, as frases que falam de inscrição, isenção, pagamento, locais e prova. */
+  function datas(L) {
+    let bom = []; L.forEach((s, i) => { if (!/cronograma/i.test(s) || s.length > 90 || !(caixaAlta(s) || /^anexo/i.test(s))) return; let f = L.findIndex((x, j) => j > i + 1 && /^anexo\s+([ivxl]+|\d+)\b/i.test(x) && !/cronograma/i.test(x)); if (f < 0) f = L.length; const R = quadroDatas(L.slice(i + 1, f)); if (R.length > bom.length) bom = R; });
+    if (bom.length >= 3) return bom; const T = L.join(" ").replace(/\s+/g, " ").split(/\.\s+(?=[A-ZÀ-Ý\d])/), TIPOS = [["Pedido de isenção da taxa", /isen[cç][aã]o/i, /result|recurs|indefer|defer/i], ["Inscrições", /inscri[cç][oõ]es|inscrever|requerimento de inscri[cç][aã]o/i, /isen[cç]|result|defici|atendimento|cancel|recurs|nome social|laudo/i], ["Último dia para pagar a taxa", /pagamento|pagar|boleto|GRU/, /isen[cç]|reimpr/i, "fim"], ["Locais de prova", /loca(l|is) (de|da|das) (realiza[cç][aã]o|provas?)|locais/i, /isen[cç]|recurs/i], ["Prova", /provas?\b.{0,160}(ser[aã]o? (realizada|aplicada)|data prov[aá]vel|realiza[cç][aã]o)|(realiza[cç][aã]o|aplica[cç][aã]o).{0,60}provas?/i, /isen[cç]|recurs|t[ií]tulo|gabarit|inscri[cç]/i]];
+    return TIPOS.map(([t, sim, nao, modo]) => { for (const s of T) { const D = achaDatas(s); if (!D.length || s.length > 700 || !sim.test(s) || nao.test(s)) continue; const H = horas(s), x = { t, d: modo ? D.at(-1).d : D[0].d }; if (!modo && D[1] && D[1].d > x.d) x.ate = D[1].d; if (!modo && H[0]) x.h = H[0]; if (!modo && H[1]) x.hf = H[1]; return x; } return null; }).filter(Boolean).sort((a, b) => a.d.localeCompare(b.d));
+  }
+  function quadroDatas(L) {
+    const R = []; let buf = []; for (const s0 of L) {
+      const s = s0.replace(/^\d{1,2}\s*$/, "").replace(/^\d{1,2}[.)\-–]?\s+(?=[A-ZÀ-Ý])/, ""); if (!s) { buf = []; continue; } const D = achaDatas(s); if (!D.length) { if (!/^(item|descri[cç][aã]o|atividade|evento|in[ií]cio|t[eé]rmino|data|per[ií]odo)\b.{0,40}$/i.test(s) && !caixaAlta(s)) buf.push(s); if (buf.length > 5) buf.shift(); continue; }
+      const t = limpo([...buf, s.slice(0, D[0].i), s.slice(D.at(-1).f)].join(" ")).replace(/\b(das?|de|at[eé]|a|em|às?)\s*$/i, "").replace(/^[\s\-–:.]+|[\s\-–:.(]+$/g, ""); buf = []; if (letras(t).length < 4 || t.length > 330) continue; const x = { t: t.slice(0, 160), d: D[0].d }, H = horas(s); if (D[1] && D[1].d > x.d) x.ate = D[1].d; if (H[0]) x.h = H[0]; if (H[1]) x.hf = H[1]; R.push(x);
+    } return R;
+  }
+  /** Nota mínima em %: { t: no total, m: em cada matéria, g: em cada parte (gerais e específicos) }. Só quando está escrito com clareza. */
+  function minimos(L, M) {
+    const s = L.join(" ").replace(/\s+/g, " "), R = {}, F = s.split(/\.\s+(?=[A-ZÀ-Ý\d])/).filter(f => /m[ií]nimo|pelo menos|inferior/i.test(f) && !/discursiva|reda[cç][aã]o|t[ií]tulos|vagas/i.test(f)), pega = re => { for (const f of F) { const m = re.exec(f); if (m && Number(m[1]) >= 10 && Number(m[1]) <= 90) return Number(m[1]); } };
+    const m = pega(/(\d{2})\s*%(?:\s*\([^)]*\))?[^%]{0,50}?\b(?:de|em|por) cada (?:disciplina|mat[eé]ria|prova|[aá]rea)/i), t = pega(/(\d{2})\s*%(?:\s*\([^)]*\))?\s*(?:do|dos|da|das|no)?\s*(?:total|conjunto)/i); if (m) R.m = m; if (t) R.t = t;
+    const soma = re => { const X = M.filter(x => re.test(x.grupo)); return X.length && X.every(x => x.questoes) ? X.reduce((n, x) => n + x.questoes, 0) : 0; }, qg = soma(/gera|b[aá]sic/i), qe = soma(/espec/i); if (qg && qe) for (const f of F) { const a = /(\d{1,3})\s*(?:\([^)]*\)\s*)?(?:quest[oõ]es|acertos)[^.]{0,70}?conhecimentos (?:gerais|b[aá]sicos)/i.exec(f), b = /(\d{1,3})\s*(?:\([^)]*\)\s*)?(?:quest[oõ]es|acertos)[^.]{0,70}?conhecimentos espec/i.exec(f); if (!a && !b) continue; const pa = a && Number(a[1]) / qg * 100, pb = b && Number(b[1]) / qe * 100; if (pa && (!pb || Math.abs(pa - pb) < 1) && pa >= 10 && pa <= 90) { R.g = Math.round(pa); break; } }
+    return R;
+  }
 
   // ------------------------------------------------------------------ comparar
   const PARADAS = new Set("a o e de da do das dos em na no nas nos ao aos com para por que ou se um uma os as sua seu suas seus entre sobre como nº lei n art".split(" ")), VAGAS = new Set("nocao basico basica conceito principio tipo geral gerais fundamento fundamental emprego uso dominio aplicacao caracteristica principal elemento conhecimento introducao forma modo funcao finalidade diferente outro relacao aplicado voltado".split(" "));
@@ -116,5 +140,5 @@
   const mesma = (a, b) => { if (a === b) return true; if (IGUAIS.some(x => x[0] === a || x[0] === b)) return false; const A = a.split("-"), B = b.split("-"), i = A.filter(x => B.includes(x)).length; return i / Math.max(A.length, B.length) >= .67; };
   /** Dois tópicos falam da mesma coisa? perto = estão na mesma matéria (aceita com menos palavras em comum). */
   function parecidos(A, B, perto) { if (!A.length || !B.length) return false; const i = A.filter(x => B.includes(x)).length, m = Math.min(A.length, B.length), M = Math.max(A.length, B.length); if (!i) return false; if (m === 1) return perto && A.concat(B).some(w => w.length >= 5 && A.includes(w) && B.includes(w)); return perto ? i >= 2 && i / m >= .6 || i / M >= .5 : i >= 2 && i / m >= .8 && i / M >= .3; }
-  window.LEITOR = { linhasPDF, linhasTexto, ler, topicos, palavras, chave, mesma, parecidos, titulo };
+  window.LEITOR = { datas, minimos, linhasPDF, linhasTexto, ler, topicos, palavras, chave, mesma, parecidos, titulo };
 })();

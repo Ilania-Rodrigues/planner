@@ -22,10 +22,10 @@ const ABAS_ESTUDOS = {
   est_planos: "id:t nome:t editais:t ordem:n ativo:b ciclo:t volta:n apagado:t criado_em:t atualizado_em:t",
   est_materias: "id:t nome:t ordem:n ciclo:b nota:t criado_em:t atualizado_em:t id_plano:t",
   est_assuntos: "id:t id_materia:t ordem:n grupo:t titulo:t revisao:b material:t semana:t nota:t link:t d1:t teo1:t fla1:t rev1:t que1:t t1:n a1:n rt1:n ra1:n d2:t fla2:t que2:t t2:n a2:n rt2:n ra2:n d3:t fla3:t que3:t t3:n a3:n rt3:n ra3:n criado_em:t atualizado_em:t elo:t cai:t",
-  est_simulados: "id:t nome:t data:t itens:t redacao:n criado_em:t atualizado_em:t id_plano:t",
+  est_simulados: "id:t nome:t data:t itens:t redacao:n criado_em:t atualizado_em:t id_plano:t id_edital:t",
   est_semanas: "id:t inicio:t marcas:t criado_em:t atualizado_em:t id_plano:t",
   // Editais: um registro por edital e um por matéria dele. topicos: lista em JSON. junto: chave escolhida à mão para dizer "é a mesma matéria que"
-  est_editais: "id:t nome:t arquivo:t prova:t ordem:n criado_em:t atualizado_em:t",
+  est_editais: "id:t nome:t arquivo:t prova:t ordem:n criado_em:t atualizado_em:t datas:t regras:t",
   est_edital_materias: "id:t id_edital:t ordem:n grupo:t nome:t questoes:n peso:n topicos:t junto:t criado_em:t atualizado_em:t"
 };
 // Site de Flashcards (pasta flashcards/): também tem banco PRÓPRIO, a planilha DB_FLASHCARDS.
@@ -42,7 +42,7 @@ const ABAS_FLASHCARDS = {
   fla_imagens: "id:t nome:t dados:t criado_em:t atualizado_em:t",
   fla_ajustes: "id:t dados:t criado_em:t atualizado_em:t"
 };
-const VERSAO_ABAS = "7";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
+const VERSAO_ABAS = "8";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
 const TODAS = Object.assign({}, ABAS, ABAS_ESTUDOS, ABAS_FLASHCARDS), COLUNAS = Object.keys(TODAS).reduce((o, k) => { o[k] = TODAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
 
 // ------------------------------------------------------------------ instalação e menu da planilha
@@ -260,7 +260,9 @@ function regrasEstudos_(tab, r) {
   if (tab === "est_simulados") { if (r.data && !ehData_(r.data)) throw erro_("validacao", "Data inválida."); obj("itens", "[]"); num("redacao", 1000); }
   if (tab === "est_semanas") { if (!ehData_(r.inicio)) throw erro_("validacao", "Data inválida."); obj("marcas", "{}"); }
   if (/^est_edita/.test(tab)) { r.nome = String(r.nome || "").trim(); if (!r.nome || r.nome.length > 300) throw erro_("validacao", "Dê um nome."); }
-  if (tab === "est_editais" && r.prova && !ehData_(r.prova)) throw erro_("validacao", "Data inválida.");
+  if (tab === "est_editais") {   // datas: agenda do edital, [{ t, d, ate, h, hf }]. regras: nota mínima em %, { t: total, m: cada matéria, g: cada parte }
+    if (r.prova && !ehData_(r.prova)) throw erro_("validacao", "Data inválida."); const L = lista_(r.datas); if (!L || L.some(x => !x || !String(x.t || "").trim() || !ehData_(x.d) || (x.ate && !ehData_(x.ate)) || (x.h && !ehHora_(x.h)) || (x.hf && !ehHora_(x.hf)))) throw erro_("validacao", "Confira as datas do edital."); obj("regras", "{}");
+  }
   if (tab === "est_edital_materias") { if (!r.id_edital) throw erro_("validacao", "Matéria sem edital."); if (!lista_(r.topicos)) throw erro_("validacao", "Tópicos inválidos."); num("questoes", 999); const p = r.peso == null || r.peso === "" ? 1 : Number(r.peso); if (isNaN(p) || p <= 0 || p > 99) throw erro_("validacao", "Peso inválido."); r.peso = p; }
 }
 /** Flashcards: a conta de quando a carta volta é feita no site (flashcards/regras.js); aqui só se confere se o resultado faz sentido. */
