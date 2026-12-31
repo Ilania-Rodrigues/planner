@@ -56,7 +56,7 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
   - Existiu uma parte "Cronograma" (passo a passo da vez) ao lado de Editais; ela mandou tirar (31/12/2026). Não recriar. Hoje "cronograma" é o conjunto de matérias de um edital, abaixo.
   - Planilha com `Codigo.gs` antigo (sem as abas novas): os editais esperam no aparelho (`estudos_editais_espera`, `comEditais` em `estudos.js`) e são enviados sozinhos depois.
   - O site não muda o ciclo nem cria matéria sozinho a partir do edital.
-- **Cronogramas por edital** (pedido da dona, 31/12/2026): coluna da direita (faixa em cima, em tela estreita). `estudos/planos.js` (tela e regras), `estudos/montar.js` (monta a partir dos editais, funções puras).
+- **Cronogramas por edital** (pedido da dona, 31/12/2026): coluna da **esquerda** (ela corrigiu: não é na direita; faixa em cima, em tela estreita). `estudos/planos.js` (tela e regras), `estudos/montar.js` (monta a partir dos editais, funções puras).
   - `est_planos` guarda cada cronograma. Matérias, simulados e semanas têm `id_plano`; **vazio = `plano-base`**, o primeiro (o que ela já estudava antes). Nunca preencher essas linhas antigas. Em `estudos.js`, usar `mats()`, `meus()` e `daqui()`, nunca `S.D.materias` direto para mostrar.
   - Criar: ela escolhe um ou mais editais e como entra o que já estudou (tudo igual, teoria e flashcards, só teoria, zero). Assunto repetido entre editais entra uma vez (`cai` = editais, `nota` = o que inclui). Ela confere os pares antes.
   - O dicionário `CONCEITOS` de `montar.js` diz o que é o mesmo conteúdo com outro nome. Edital novo ligou errado ou deixou de ligar: acrescente lá, com teste.

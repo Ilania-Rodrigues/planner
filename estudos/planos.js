@@ -1,4 +1,4 @@
-/* Cronogramas por edital (coluna da direita). Cada um tem as suas matérias, assuntos, semanas, simulados e fila do ciclo.
+/* Cronogramas por edital (coluna da esquerda). Cada um tem as suas matérias, assuntos, semanas, simulados e fila do ciclo.
    O que já existia antes desta tela é o "plano-base" (registros com id_plano vazio). Apagar só marca `apagado`: nada sai da planilha.
    Assuntos iguais em cronogramas diferentes têm uma chave em comum na coluna `elo`: marcar em um marca nos outros. */
 "use strict";
@@ -46,7 +46,7 @@ window.PLANOS = P => {
     const x = F.ligar && S.D.assuntos.find(y => y.id === F.ligar); if (x) { const k = uuid().slice(0, 12); P.mudar("est_assuntos", a, { elo: [...chaves(a), k].join(";") }); P.mudar("est_assuntos", x, { elo: [...chaves(x), k].join(";") }); }
   }
 
-  // ------------------------------------------------------------------ coluna da direita
+  // ------------------------------------------------------------------ coluna da esquerda
   function pintarLado() {
     const el = $("#lado"); if (!el) return; if (!S.D?.temPl) { el.hidden = true; return; } el.hidden = false; const at = atual(), av = ativo();
     el.innerHTML = `<h2>Cronogramas</h2><button type="button" class="btn pl-novo" data-pl="novo">+ Novo edital</button><ul>${lista().map(p => { const Ms = S.D.materias.filter(m => pid(m) === p.id), I = new Set(Ms.map(m => m.id)), e = P.edital(S.D.assuntos.filter(a => I.has(a.id_materia))); return `<li class="${p.id === at.id ? "on" : ""}"><button type="button" class="pl-b" data-pl="abre" data-id="${p.id}" ${p.id === at.id ? 'aria-current="true"' : ""}><b class="seg">${esc(p.nome)}</b><small>${Ms.length} matérias, ${e.p ?? 0}% visto</small>${p.id === av.id ? '<i class="pl-agora">Estudando agora</i>' : ""}</button>${p.id === at.id ? `<div class="pl-ac${p.id === av.id ? " so" : ""}">${p.id !== av.id ? `<button type="button" class="btn" data-pl="estudar" data-id="${p.id}">Estudar este agora</button>` : ""}<button type="button" class="ib" data-pl="editar" data-id="${p.id}" aria-label="Editar ${esc(p.nome)}">${P.LAPIS}</button></div>` : ""}</li>`; }).join("")}</ul>`;

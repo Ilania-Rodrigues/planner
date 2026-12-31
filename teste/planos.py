@@ -1,4 +1,4 @@
-# Teste dos cronogramas por edital (coluna da direita). Na pasta do projeto: python3 teste/planos.py [copia.json]   (dados inventados; a cópia real, se houver, fica fora do repositório)
+# Teste dos cronogramas por edital (coluna da esquerda). Na pasta do projeto: python3 teste/planos.py [copia.json]   (dados inventados; a cópia real, se houver, fica fora do repositório)
 import subprocess,time,json,sys,urllib.request
 from playwright.sync_api import sync_playwright
 srv=subprocess.Popen(["node","teste/servidor.js","8921","8922"],stdout=subprocess.DEVNULL); time.sleep(1.2); B="http://127.0.0.1:8921/"; A="http://127.0.0.1:8922"; er=[]; n=0

@@ -13,7 +13,7 @@ Pedido em 27/12/2026. A matéria Inglês existe no site de Estudos com um assunt
 Ideia de 27/12/2026. Gerar um arquivo que ela abre no Anki, com cartas e andamento. Sincronizar ao vivo não: o Anki não tem porta oficial para isso.
 
 ## Feito
-- **5. Cronogramas por edital** (31/12/2026). Coluna da direita, criar a partir dos editais, assuntos ligados, ciclo por edital. Falta ela confirmar no celular e no tablet.
+- **5. Cronogramas por edital** (31/12/2026). Coluna da esquerda, criar a partir dos editais, assuntos ligados, ciclo por edital. Falta ela confirmar no celular e no tablet.
 - **1. Lista nos cards: "próximo" no tablet pula de campo** (27/12/2026). `enterkeyhint="enter"`, botão + ao lado do campo (itens e links) e, se o teclado pular mesmo assim, o texto é adicionado e o cursor volta. Testado em tablet simulado; falta ela confirmar no tablet dela.
 - **3. Página de flashcards no estilo do Anki** (27/12/2026). Regras iguais às do Anki 26.11, com os ajustes dela; lista em árvore; coleção inteira copiada (cartas, andamento, histórico, imagens); análises; caneta. Ainda não tem: som, colar imagem nova, FSRS.
 - **Agenda** (27/12/2026). Dia, semana e mês com os mesmos cards do Planner, arrastar, feriados e aviso de choque. Falta ela confirmar o arrastar com o dedo no aparelho dela.
