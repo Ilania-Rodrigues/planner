@@ -24,7 +24,7 @@
   /** Se a planilha ainda não tem o lugar dos editais (Codigo.gs antigo), eles esperam neste aparelho e vão sozinhos quando tiver. */
   const ESPERA = "estudos_editais_espera"; function comEditais(r, D) {
     const e = ler(ESPERA, null); D.temEd = !!r.editais; D.editais = r.editais || e?.editais || []; D.edmats = r.edmats || e?.edmats || []; if (!r.editais || !e) return D;
-    const N = e.editais.filter(x => !D.editais.some(y => y.id === x.id)), M = e.edmats.filter(m => N.some(x => x.id === m.id_edital)); if (N.length) { D.editais = [...D.editais, ...N]; D.edmats = [...D.edmats, ...M]; FILA.add("est_importar", { dados: { est_editais: N, est_edital_materias: M } }); } try { localStorage.removeItem(ESPERA); } catch (x) { /* ok */ } return D;
+    const N = e.editais.filter(x => !D.editais.some(y => y.id === x.id)).map((x, i) => ({ ...x, ordem: Math.max(0, ...D.editais.map(y => y.ordem || 0)) + i + 1 })), M = e.edmats.filter(m => N.some(x => x.id === m.id_edital)); if (N.length) { D.editais = [...D.editais, ...N]; D.edmats = [...D.edmats, ...M]; FILA.add("est_importar", { dados: { est_editais: N, est_edital_materias: M } }); } try { localStorage.removeItem(ESPERA); } catch (x) { /* ok */ } return D;
   }
   function gravar(acao, dados, ate) { S.v++; cache(); if (!S.D.temEd && (/^est_edita/.test(dados.tabela || "") || dados.dados?.est_editais)) { guardar(ESPERA, { editais: S.D.editais, edmats: S.D.edmats }); return; } return FILA.add(acao, dados, ate); }
   const criar = (tabela, r) => { r = { id: uuid(), ...r }; S.D[TAB[tabela]].push(r); gravar("criar", { tabela, registro: { ...r } }); return r; };
