@@ -84,6 +84,10 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
   - Simulado: `est_simulados.id_edital` diz com qual prova comparar. A conta usa a % de acerto de cada matéria vezes os pontos dela na prova. Passar do mínimo não é garantia de vaga, e a tela diz isso.
   - **Todo cronograma tem agenda e questões e pontos** (pedido dela), os que existem e os novos. Sem edital ligado, vale um edital feito das próprias matérias (`ed-<plano>`, matérias `em-<matéria>`, em `planos.js`): aparece vazio e só é gravado quando ela preenche algo (`PL.garantir`). Ler sempre por `PL.edital`, `PL.editais` e `PL.edmats`, nunca `S.D.edmats` direto. Matéria com 0 questões = não cai.
   - Quais editais valem para um cronograma: `est_planos.editais` (dá para mudar no lápis do cronograma).
+- **"Colocar estas datas no Planner?"** (pedido da dona, 31/12/2026), em `estudos/datas-planner.js`. Aparece ao salvar um edital novo, ao mudar datas e pelo botão da Agenda do edital. **Sempre pergunta, nunca manda sozinho** (ela gostou assim).
+  - Cada data vira um afazer no lado Pessoal, tema Estudos, `ESTUDOS | EDITAL | DATA`. Período com mais de 7 dias vira o último dia. Vem marcado só o que ela precisa fazer ou não pode perder.
+  - O id do card fica na data (`p`, em `est_editais.datas`): data corrigida muda o mesmo card. Cards feitos à mão são reconhecidos por edital + dia + assunto (`achar`). Card que ela apagou no Planner volta desmarcado.
+  - É a única gravação dos Estudos na `DB_PLANNER` além do ciclo; as datas do edital continuam na `DB_ESTUDOS`. Criar cronograma não muda o ciclo do Planner sozinho.
 - Marcas são `ok`, `na` (não precisa) ou vazio. `t`/`a` = total e acertos, `rt`/`ra` = reforço, número = fase. O 15 (30 e 40 nas outras fases) é só meta: se ela escreve os acertos sem o total, entra a meta, e ela pode trocar. Revisão cumulativa não conta no edital. Redação: mínimo 70, nota de 0 a 100.
 - **Os dados de estudo dela nunca entram neste repositório** (é público). `teste/estudos.py` usa dados inventados.
 
@@ -129,7 +133,7 @@ Cadeado (`travar`): classe `travada` no `<html>`, aplicada em `tema.js` antes de
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/agenda.py`, `python3 teste/estudos.py`, `python3 teste/editais.py` (precisa de `pip install reportlab`), `python3 teste/planos.py`, `python3 teste/metas.py` e `python3 teste/flashcards.py`, e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/agenda.py`, `python3 teste/estudos.py`, `python3 teste/editais.py` (precisa de `pip install reportlab`), `python3 teste/planos.py`, `python3 teste/metas.py`, `python3 teste/datas.py` e `python3 teste/flashcards.py`, e enviar para a `main`.
 - **Codigo.gs**: editar aqui, testar e enviar para a `main`; o Actions publica na mesma implantação. **Não editar no editor do Apps Script.**
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
 

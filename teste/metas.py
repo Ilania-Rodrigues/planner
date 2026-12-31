@@ -15,7 +15,7 @@ def ate(q,js):
     raise AssertionError(js)
 def vazia(q): ate(q,"FilaProd.n()===0"); time.sleep(.2)
 def nova(b,dia,**k):
-    c=b.new_context(**{"viewport":{"width":1440,"height":900},"locale":"pt-BR","timezone_id":"America/Sao_Paulo",**k}); q=c.new_page(); q.clock.install(time=dt.datetime.fromisoformat(dia+"T15:00:00+00:00")); q.on("pageerror",lambda e:er.append(str(e)) if "ViewTransition" not in str(e) else None); q.on("console",lambda m:er.append(m.text) if m.type=="error" and "ERR_" not in m.text else None); return c,q
+    c=b.new_context(**{"viewport":{"width":1440,"height":900},"locale":"pt-BR","timezone_id":"America/Sao_Paulo",**k}); q=c.new_page(); q.clock.install(time=dt.datetime.fromisoformat(dia+"T15:00:00+00:00")); q.on("pageerror",lambda e:er.append(str(e)) if "ViewTransition" not in str(e) else None); q.on("console",lambda m:er.append(m.text) if m.type=="error" and "ERR_" not in m.text else None); q.add_locator_handler(q.locator("#caixa h2",has_text="Colocar estas datas no Planner?"),lambda: q.click("#caixa [data-fecha]")); return c,q
 def entra(q): q.goto(B+"estudos/"); q.fill("#iChave","gatinha2026"); q.press("#iChave","Enter"); q.wait_for_selector("#lado li"); q.click("#lado li:nth-child(2) .pl-b"); q.click("[data-aba=meta]"); q.wait_for_selector(".pv-topo"); time.sleep(.3); vazia(q)
 PL="pla-metas-0001"; MA=[("mat-adm-0001","Administrativo"),("mat-por-0001","Português"),("mat-orc-0001","Orçamento")]
 AS=[dict(id=f"ass-{m[4:7]}-{k:04d}",id_materia=m,ordem=k,grupo="",titulo=f"{x} assunto {k}",revisao=False,cai=("edi-um-00001;edi-dois-001" if m!="mat-orc-0001" else "edi-dois-001")) for m,x in MA for k in range(1,9)]

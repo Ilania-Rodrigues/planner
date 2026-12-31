@@ -92,19 +92,19 @@ window.EDITAIS = P => {
       <p class="erro" id="eJ" role="alert"></p><div class="jp">${e ? `<button type="button" class="btn perigo" data-apaga>Apagar edital</button>` : ""}<span></span><button type="button" class="btn ghost" data-edt="cancela">Cancelar</button><button type="submit" class="btn">Salvar</button></div></form>`); $("#caixa").classList.add("larga");
     $("#caixa").onclick = ev => { const b = ev.target.closest("[data-apaga]"); if (b) certeza(b, "Toque de novo para apagar", () => { P.apagar("est_editais", e.id); fechar(); pintar(); toast("Edital apagado."); }); };
     $("#caixa").onsubmit = ev => {
-      ev.preventDefault(); const F = Object.fromEntries(new FormData(ev.target)), er = t => { $("#eJ").textContent = t; }, nome = F.nome.trim(), R = []; if (!nome) return er("Dê um nome para o edital."); if (S.D.editais.some(x => x.id !== e?.id && P.sem(x.nome) === P.sem(nome))) return er("Já existe um edital com esse nome. Mude o nome ou apague o antigo.");
+      ev.preventDefault(); let salvo = "", antes = []; const provaAntes = e?.prova || "", F = Object.fromEntries(new FormData(ev.target)), er = t => { $("#eJ").textContent = t; }, nome = F.nome.trim(), R = []; if (!nome) return er("Dê um nome para o edital."); if (S.D.editais.some(x => x.id !== e?.id && P.sem(x.nome) === P.sem(nome))) return er("Já existe um edital com esse nome. Mude o nome ou apague o antigo.");
       for (let i = 0; i < M.length; i++) { if (!F["u" + i]) continue; const n = F["n" + i].trim(), q = F["q" + i].trim(), p = Number((F["p" + i].trim() || "1").replace(",", ".")); if (!n) return er("Há uma matéria sem nome."); if (q && !/^\d+$/.test(q)) return er(`${n}: questões só com números.`); if (!(p > 0 && p <= 99)) return er(`${n}: confira o peso.`); R.push({ i, nome: n, questoes: q ? Number(q) : null, peso: p, junto: F["j" + i] }); }
       if (!R.length) return er("Deixe pelo menos uma matéria marcada.");
       if (e) {
-        const c = { nome, prova: F.prova }; if (c.nome !== e.nome || c.prova !== (e.prova || "")) mudar("est_editais", e, c);
+        const c = { nome, prova: F.prova }, Da = json(e.datas, []); antes = Da.map(x => ({ ...x })); if (F.prova && F.prova !== provaAntes) { const x = Da.find(y => y.d === provaAntes && P.ehProva(y.t)); if (x) { x.d = F.prova; delete x.ate; c.datas = JSON.stringify(Da); } else if (provaAntes) antes.push({ t: "Prova", d: provaAntes }); } if (c.nome !== e.nome || c.prova !== (e.prova || "")) mudar("est_editais", e, c);
         M.forEach((m, i) => { const n = R.find(x => x.i === i), at = S.D.edmats.find(x => x.id === m.id); if (!at) return; if (!n) { if (!PL.ehProprio(e.id)) return P.apagar("est_edital_materias", m.id); if (at.questoes !== 0) mudar("est_edital_materias", at, { questoes: 0 }); return; }   // edital feito das matérias: tirar = não cai na prova
           const c2 = {}; ["nome", "questoes", "peso", "junto"].forEach(k => { if ((n[k] ?? "") !== (at[k] ?? "")) c2[k] = n[k]; }); if (Object.keys(c2).length) mudar("est_edital_materias", at, c2); });
       } else {
-        const ed = { id: uuid(), nome, arquivo: r.arquivo, prova: F.prova, datas: JSON.stringify(r.datas || []), regras: JSON.stringify(r.regras || {}), ordem: Math.max(0, ...S.D.editais.map(x => x.ordem || 0)) + 1 }, Ms = [];
+        salvo = uuid(); const ed = { id: salvo, nome, arquivo: r.arquivo, prova: F.prova, datas: JSON.stringify(r.datas || []), regras: JSON.stringify(r.regras || {}), ordem: Math.max(0, ...S.D.editais.map(x => x.ordem || 0)) + 1 }, Ms = [];
         for (const x of R) { const m = M[x.i], t = JSON.stringify(m.topicos); if (t.length > 44000) return er(`${x.nome}: tem texto demais para uma matéria só. Desmarque e cole essa parte separada.`); Ms.push({ id: uuid(), id_edital: ed.id, ordem: x.i + 1, grupo: m.grupo, nome: x.nome, questoes: x.questoes, peso: x.peso, topicos: t, junto: x.junto }); }
         S.D.editais.push(ed); S.D.edmats.push(...Ms); gravar("est_importar", { dados: { est_editais: [ed], est_edital_materias: Ms } });
       }
-      fechar(); S.aba = "editais"; pintar(); toast(e ? "Salvo." : `${nome} salvo com ${pl(R.length, "matéria", "matérias")}.`);
+      fechar(); S.aba = "editais"; pintar(); toast(e ? "Salvo." : `${nome} salvo com ${pl(R.length, "matéria", "matérias")}.`); if (salvo ? S.D.temEd : e && F.prova && F.prova !== provaAntes) P.perguntar(salvo || e.id, true, antes);
     };
   }
 

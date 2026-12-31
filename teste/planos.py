@@ -16,7 +16,7 @@ def ate(q,js):
     raise AssertionError(js)
 def vazia(q): ate(q,"FilaProd.n()===0"); time.sleep(.2)
 def nova(b,**k):
-    c=b.new_context(**{"viewport":{"width":1440,"height":900},"locale":"pt-BR","timezone_id":"America/Sao_Paulo",**k}); q=c.new_page(); q.on("pageerror",lambda e:er.append(str(e)) if "ViewTransition" not in str(e) else None); q.on("console",lambda m:er.append(m.text) if m.type=="error" and "ERR_" not in m.text else None); return c,q
+    c=b.new_context(**{"viewport":{"width":1440,"height":900},"locale":"pt-BR","timezone_id":"America/Sao_Paulo",**k}); q=c.new_page(); q.on("pageerror",lambda e:er.append(str(e)) if "ViewTransition" not in str(e) else None); q.on("console",lambda m:er.append(m.text) if m.type=="error" and "ERR_" not in m.text else None); q.add_locator_handler(q.locator("#caixa h2",has_text="Colocar estas datas no Planner?"),lambda: q.click("#caixa [data-fecha]")); return c,q
 def entra(q): q.goto(B+"estudos/"); q.fill("#iChave","gatinha2026"); q.press("#iChave","Enter"); q.wait_for_selector("#lado li")
 M=[("mat-aaaa-0000","Português"),("mat-bbbb-0000","Informática"),("mat-cccc-0000","Vendas")]
 T=[(0,"Substantivo",1),(0,"Adjetivo",1),(0,"Verbos",0),(0,"Crase",1),(0,"Regência Verbal",0),(0,"Regência Nominal",0),(1,"Proteção: antimalware e firewall",1),(1,"Lei nº 13.709 (LGPD)",1),(2,"Técnicas de vendas",1)]
