@@ -51,6 +51,8 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
   - Ela solta os PDFs; a leitura é no aparelho (pdf.js em `estudos/pdf/`, licença Apache, carregada só na hora e fora da lista do `sw.js`). O arquivo não é guardado nem enviado: só matérias e tópicos, em `est_editais` e `est_edital_materias` (`DB_ESTUDOS`). Ela sempre confere antes de salvar. PDF de fotos não tem texto: o site avisa.
   - Matéria igual: `LEITOR.chave` (nomes diferentes, mesma chave); o que ela escolhe em "Igual a" fica em `junto` e vale mais. Tópico igual é por palavras parecidas, e a tela diz isso.
   - Ordem: soma da parte dos pontos (questões x peso) em cada edital, da mais pesada para a mais leve.
+  - "Questões e pontos" (pedido dela, embaixo do quadro do que cai): por edital, ela digita questões, quanto vale cada uma ou o total da matéria (`peso` = total ÷ questões). Pesada, média ou leve compara com a parte que cada uma teria se todas valessem igual (1,2x e 0,8x). Porcentagem só com o edital todo preenchido. Serve de base para ela montar a ordem dos estudos.
+  - O leitor preenche questões e peso quando o edital diz com clareza (`quadros` e `questoes` em `leitor.js`: entende tabela com nome quebrado em linhas e uma tabela por nível). Achou dois números para a mesma matéria: deixa vazio para ela (pedido dela).
   - Existiu uma parte "Cronograma" ao lado; ela mandou tirar e esquecer (31/12/2026). Não recriar nem sugerir.
   - Planilha com `Codigo.gs` antigo (sem as abas novas): os editais esperam no aparelho (`estudos_editais_espera`, `comEditais` em `estudos.js`) e são enviados sozinhos depois.
   - O site não muda o ciclo nem cria matéria sozinho a partir do edital.

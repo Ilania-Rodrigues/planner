@@ -27,7 +27,7 @@
   const linhasTexto = t => String(t || "").split(/\r?\n/).map(limpo).filter(Boolean);
 
   // ------------------------------------------------------------------ achar matérias e tópicos
-  const GRUPO = /^(m[oó]dulo|conhecimentos? (gerais|geral|b[aá]sicos?|comuns|espec[ií]ficos?)|cargos?\b|n[ií]vel|provas?\b|parte|bloco|eixo|grupo|[aá]rea\b|disciplinas?$|para (todos|os cargos)|comum a)/i;
+  const GRUPO = /^(m[oó]dulo|conhecimentos? (gerais|geral|b[aá]sicos?|comuns|espec[ií]ficos?)(?! d[aeo]s? (munic|cidade|estado|regi))|cargos?\b|n[ií]vel|provas?\b|parte|bloco|eixo|grupo|[aá]rea\b|disciplinas?$|para (todos|os cargos)|comum a)/i;
   const LIGA = /(\b(E|DE|DA|DO|DAS|DOS|EM|NA|NO|À|AO|COM|PARA)|[,\-–/])$/, PROG = /(conte[uú]dos? program[aá]ticos?|objetos? de avalia[cç][aã]o|programas? das? (provas?|disciplinas?|mat[eé]rias?))/i;
   const CONHECE = /^(no[cç][oõ]es (b[aá]sicas )?de )?(l[ií]ngua (portuguesa|inglesa)|portugu[eê]s|ingl[eê]s|racioc[ií]nio l[oó]gico[\wÀ-ÿ\s\-]{0,30}|matem[aá]tica( financeira| e racioc[ií]nio l[oó]gico)?|inform[aá]tica|tecnologia da informa[cç][aã]o[\wÀ-ÿ\s]{0,30}|conhecimentos banc[aá]rios|atualidades[\wÀ-ÿ\s]{0,30}|direito (constitucional|administrativo|penal|civil)|[eé]tica[\wÀ-ÿ\s]{0,30}|legisla[cç][aã]o[\wÀ-ÿ\s]{0,40}|vendas e negocia[cç][aã]o|reda[cç][aã]o|contabilidade|economia|estat[ií]stica|arquivologia)\s*(:|$)/i;
   const letras = s => s.replace(/[^A-Za-zÀ-ÿ]/g, ""), caixaAlta = s => { const l = letras(s); return l.length >= 4 && l === l.toUpperCase(); };
@@ -70,12 +70,34 @@
   }
 
   // ------------------------------------------------------------------ questões, peso e nome
+  const nivelDe = s => { const m = /n[ií]vel\s+(?:de\s+)?(m[eé]dio|t[eé]cnico|superior|fundamental)/i.exec(s); return m ? { m: "m", t: "m", s: "s", f: "f" }[m[1][0].toLowerCase()] : ""; };
+  /** Quadros de provas em que o nome da matéria quebra em várias linhas e os números vêm soltos embaixo. */
+  function quadros(L) {
+    const R = []; let nivel = "", ate = -1, buf = [];
+    L.forEach((s, i) => {
+      if (s.length < 60 && /^(cargos? de |ensino |para )?n[ií]vel\b/i.test(s) || s.length < 60 && /^cargos?.{0,25}n[ií]vel/i.test(s)) { nivel = nivelDe(s) || nivel; buf = []; }
+      if (/disciplina|mat[eé]ria|[aá]reas? de conhecimento/i.test(s) && s.length < 90 && /quest/i.test(L.slice(i, i + 5).join(" "))) { ate = i + 60; buf = []; return; }
+      if (i > ate) return; if (/^total\b/i.test(s)) { if (/prova|geral/i.test(s)) ate = -1; buf = []; return; }
+      const m = /^(\D*?)\s*((?:\d{1,3}(?:[.,]\d+)?\s*)+)(?![\d%])/.exec(s), pre = m ? m[1].trim() : "", u = R.at(-1);
+      if (!m || (pre && letras(pre).length < 4)) { buf.push(s); if (buf.length > 5) buf.shift(); return; } const N = m[2].trim().split(/\s+/);
+      if (!pre && u && u.fim === i - 1 && !buf.length) { u.N.push(...N); u.fim = i; return; }   // peso e total na linha de baixo
+      if (/[.,]/.test(N[0]) || Number(N[0]) < 1 || Number(N[0]) > 150) { buf.push(s); return; }
+      R.push({ nomes: [0, 1, 2, 3, 4].filter(k => k <= buf.length).map(k => limpo([...buf.slice(buf.length - k), pre].join(" "))).filter(Boolean), N, nivel, fim: i }); buf = [];
+    });
+    return R.map(r => { const q = Number(r.N[0]), a = num(r.N[1]), b = num(r.N[2]); let peso = null; if (a && b && Math.abs(q * a - b) < .02) peso = a; else if (a && a >= q && (a / q) <= 10) peso = a / q; else if (a && a < q && a <= 10) peso = a; return { ...r, q, peso }; });
+  }
+  /** Só preenche o que o edital diz com clareza. Se achar dois números diferentes para a mesma matéria, deixa vazio para ela escrever. */
   function questoes(L, M) {
-    const N = L.map(s => { const m = /^(.{4,110}?)[\s.:–\-]+(\d{1,3})(?:\s+(\d+(?:[.,]\d+)?))?(?:\s+(\d+(?:[.,]\d+)?))?\s*(?:quest[oõ]es)?$/i.exec(s); return m && { k: palavras(m[1], true), q: Number(m[2]), a: num(m[3]), b: num(m[4]) }; }).filter(x => x && x.q > 0 && x.q <= 150 && x.k.length), P = {}, todo = L.join(" ");
+    const semNivel = s => String(s).replace(/[\s\-–(]*n[ií]vel\s+(de\s+)?(m[eé]dio|t[eé]cnico|superior|fundamental).*$/i, ""), Q = quadros(L).map(r => ({ ...r, ks: r.nomes.map(n => palavras(semNivel(n), true)) })), P = {}, todo = L.join(" ");
+    const N = L.map(s => { const m = /^(.{4,110}?)[\s.:–\-]+(\d{1,3})(?:\s+(\d+(?:[.,]\d+)?))?(?:\s+(\d+(?:[.,]\d+)?))?\s*(?:quest[oõ]es)?$/i.exec(s); if (!m) return null; const q = Number(m[2]), a = num(m[3]), b = num(m[4]); return { ks: [palavras(semNivel(m[1]), true)], q, peso: a && b && Math.abs(q * a - b) < .02 ? a : null, nivel: "" }; }).filter(x => x && x.q > 0 && x.q <= 150 && x.ks[0].length);
     for (const [k, re] of [["g", /conhecimentos? (?:gerais|b[aá]sicos)[^.]{0,70}?peso\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/i], ["e", /conhecimentos? espec[ií]ficos[^.]{0,70}?peso\s*(?:de\s*)?(\d+(?:[.,]\d+)?)/i]]) { const m = re.exec(todo); if (m) P[k] = num(m[1]); }
+    const um = L => { const c = L.filter((x, i) => L.findIndex(y => y.q === x.q && (y.peso || 1) === (x.peso || 1)) === i), qs = new Set(L.map(x => x.q)); return qs.size === 1 ? c.find(x => x.peso) || c[0] : null; };
+    const espec = M.filter(m => /espec/i.test(m.grupo) || /^conhecimentos? espec/i.test(m.nome));
     M.forEach(m => {
-      const k = palavras(m.nome, true); let bom = null; N.forEach(x => { const i = k.filter(p => x.k.includes(p)).length, v = i / Math.max(k.length, x.k.length); if (v >= .75 && (!bom || v > bom.v)) bom = { v, x }; }); const x = bom?.x;
-      m.questoes = x ? x.q : null; m.peso = x?.a && x.b && Math.abs(x.q * x.a - x.b) < .02 ? x.a : (/espec/i.test(m.grupo) ? P.e : /gera|b[aá]sic|comu/i.test(m.grupo) ? P.g : null) || 1;
+      const k = palavras(semNivel(m.nome), true), nv = nivelDe(m.nome + " " + m.grupo) || (/^t[eé]cnico\b/i.test(m.nome) ? "m" : ""), doNivel = A => { const B = A.filter(x => !nv || !x.nivel || x.nivel === nv); return B.length ? B : A; };
+      const melhor = A => { let v = .75, B = []; A.forEach(x => { const n = Math.max(...x.ks.map(y => y.length ? k.filter(w => y.includes(w)).length / Math.max(k.length, y.length) : 0)); if (n > v + .001) { v = n; B = [x]; } else if (n >= v - .001) B.push(x); }); return um(doNivel(B)); };
+      let x = melhor(Q) || melhor(N); if (!x && espec.includes(m)) x = um(doNivel(Q.filter(r => r.nomes.some(n => /espec[ií]fic/i.test(n)) && (espec.length === 1 || r.nomes.some(n => /\bcargo/i.test(n))))));
+      m.questoes = x ? x.q : null; m.peso = x?.peso || (/espec/i.test(m.grupo) ? P.e : /gera|b[aá]sic|comu/i.test(m.grupo) ? P.g : null) || 1;
     });
   }
   const num = s => s == null ? null : Number(String(s).replace(",", "."));

@@ -1,6 +1,6 @@
 // Guarda os arquivos do site (nunca os dados) para abrir na hora, mesmo com internet fraca. Rede primeiro; se passar de 2,5 s, usa a cópia.
 // Ao mudar qualquer arquivo do site, troque a versão.
-const VERSAO = "planner-23";
+const VERSAO = "planner-24";
 const ARQS = ["./", "index.html", "estilo.css", "config.js", "tema.js", "api.js", "fila.js", "rotina.js", "agenda.js", "agenda.css", "app.js", "manifest.webmanifest", "icone.svg", "icone-192.png", "logo.svg", "logo-escuro.svg", "gatos.svg", "espia.svg", "vazio.svg", "fredoka-latin.woff2", "figtree-latin.woff2", "figtree-latin-ext.woff2",
   "comum.css", "gata.css", "gata.js", "gata-desenho.js", "vida/", "vida/vida.css", "vida/vida.js", "vida/titulo.svg", "vida/titulo-escuro.svg", "vida/gata-estudante.svg", "vida/gata-financas.svg", "vida/gatas.css", "estudos/", "estudos/estudos.css", "estudos/estudos.js", "estudos/editais.css", "estudos/editais.js", "estudos/leitor.js", "financas/",
   "flashcards/", "flashcards/flashcards.css", "flashcards/flashcards.js", "flashcards/regras.js", "flashcards/texto.js", "flashcards/riscos.js", "flashcards/analises.js"];
