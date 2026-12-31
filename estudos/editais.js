@@ -1,9 +1,9 @@
-/* Aba Editais: recebe os arquivos, mostra o que cai em cada um e o que se repete, e o cronograma sem data (a vez vem do ciclo).
+/* Aba Editais: recebe os arquivos, mostra o que cai em cada um e o que se repete.
    A leitura e a comparação estão em leitor.js. Aqui só a tela. O arquivo não é guardado: só as matérias e os tópicos vão para a DB_ESTUDOS. */
 "use strict";
 window.EDITAIS = P => {
-  const { $, $$, S, esc, dma, uuid, json, janela, fechar, toast, pintar, gravar, mudar, certeza, topoJ, cpo, chip, par, linhaVez, MARCAS, edital, doMat, mats, fila, vez, matNome, ler, guardar } = P, L = window.LEITOR;
-  const V = { parte: ler("estudos_ed_parte", "editais"), filtro: "", abertos: new Set(), lendo: "", espera: [] };
+  const { $, $$, S, esc, dma, uuid, json, janela, fechar, toast, pintar, gravar, mudar, certeza, topoJ, cpo, edital, doMat, mats, fila } = P, L = window.LEITOR;
+  const V = { filtro: "", abertos: new Set(), lendo: "", espera: [] };
   const eds = () => [...S.D.editais].sort((a, b) => (a.ordem || 0) - (b.ordem || 0)), doEd = id => S.D.edmats.filter(m => m.id_edital === id).sort((a, b) => (a.ordem || 0) - (b.ordem || 0)), tops = m => json(m.topicos, []), pontos = m => (m.questoes || 0) * (m.peso || 1), dec = n => String(n ?? "").replace(".", ","), pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
   // ------------------------------------------------------------------ comparação
@@ -36,15 +36,7 @@ window.EDITAIS = P => {
   function topicosTela(g, E) {
     const T = topicosDe(g), varios = E.length > 1; return `<div class="edt-tp">${E.filter(e => T[e.id]).map(e => `<div><h4 class="seg">${esc(e.nome)}${g.ed[e.id].some(m => m.nome !== g.nome) ? `: ${esc(g.ed[e.id].map(m => m.nome).join(" e "))}` : ""}</h4><ul>${T[e.id].map(t => t.g ? `<li class="g seg">${esc(t.n ? t.n + ". " : "")}${esc(t.t)}</li>` : `<li><span class="seg">${esc(t.t)}</span><span class="edt-ts">${varios && t.em.length ? `<i class="edt-tag ok">também em ${esc(t.em.map(nomeEd).join(" e "))}</i>` : ""}${t.meu ? `<i class="edt-tag${t.meu.teo1 === "ok" ? " ok" : ""}" title="${esc(t.meu.titulo)}">${t.meu.teo1 === "ok" ? "já vi no site" : "está no site"}</i>` : `<i class="edt-tag falta">falta no site</i>`}</span></li>`).join("")}</ul></div>`).join("")}<p class="mut">A comparação dos tópicos é pelas palavras parecidas, então confira os que ficarem estranhos.</p></div>`;
   }
-  /** Cronograma: a ordem é a do ciclo; em cada matéria, o próximo assunto que ainda tem passo aberto. Sem data e sem atraso. */
-  const aberto = a => MARCAS[1].some(([c]) => a[c] !== "ok" && a[c] !== "na"), proximos = m => m ? doMat(m.id).filter(a => !a.revisao && aberto(a)) : [];
-  function cronograma() {
-    const v = S.D.ciclo && vez(); if (!v?.agora) return linhaVez(); const m = matNome(v.agora.t), fixo = m && S.D.assuntos.find(x => x.id === V.fixo && x.id_materia === m.id), P1 = proximos(m).filter(x => x !== fixo), a = fixo || P1.shift(), feito = a && !aberto(a), ordem = [...v.L.slice(v.k + 1), ...v.L.slice(0, v.k)], passo = a && MARCAS[1].find(([c]) => a[c] !== "ok" && a[c] !== "na");
-    const corpo = !m ? `<p class="mut">Essa etapa do ciclo ainda não tem uma matéria com o mesmo nome no site. Toque em Criar matéria ali em cima.</p>` : !a ? `<p class="mut">${doMat(m.id).length ? "Todos os assuntos desta matéria já passaram pelos quatro passos." : "Esta matéria ainda não tem assuntos."}</p>` : `<h3 class="seg">${esc(a.titulo)}</h3>${a.grupo ? `<p class="mut seg">${esc(a.grupo)}</p>` : ""}<div class="edt-ps" id="edtPs">${MARCAS[1].map((x, i) => `${i ? '<span class="edt-ar" aria-hidden="true">›</span>' : ""}<div class="edt-p${passo?.[0] === x[0] ? " agora" : ""}">${chip(a, x)}</div>`).join("")}</div>${feito ? `<p class="edt-ok">Assunto completo! ${P1.length ? `<button type="button" class="btn" data-edt="outro">Próximo assunto</button>` : ""}</p>` : ""}<div class="edt-q"><div class="edt-qh" aria-hidden="true"><span></span><span>Total</span><span>Acertos</span></div>${par(a, "t1", "a1", "Questões")}</div>${P1.length ? `<div class="edt-d"><h4>Depois desta</h4><ol>${P1.slice(0, 3).map(x => `<li><button type="button" class="seg" data-ir="${x.id}">${esc(x.titulo)}</button></li>`).join("")}</ol></div>` : ""}`;
-    return `${linhaVez()}<section class="bloco"><div class="bt"><h2>Agora</h2><p>Um passo depois do outro. Se parar no meio, continua daqui na próxima vez da matéria.</p></div>${corpo}</section>
-    <section class="bloco"><div class="bt"><h2>As próximas matérias</h2><p>Na ordem do ciclo, com o assunto em que cada uma parou.</p></div><ol class="edt-pr">${ordem.map((i, k) => { const y = matNome(i.t), n = ordem.slice(0, k).filter(j => P.sem(j.t) === P.sem(i.t)).length + (P.sem(i.t) === P.sem(v.agora.t) ? 1 : 0), z = proximos(y)[n]; return `<li class="edt-l"><b class="seg">${esc(i.t)}</b><span class="seg">${z ? esc(z.titulo) : y ? "sem assunto aberto" : "sem matéria no site"}</span></li>`; }).join("")}</ol></section>`;
-  }
-  const tela = () => `<div class="edt-ab" role="tablist" aria-label="Editais e cronograma">${[["editais", "Editais"], ["cronograma", "Cronograma"]].map(x => `<button type="button" role="tab" aria-selected="${V.parte === x[0]}" data-edt="parte" data-id="${x[0]}">${x[1]}</button>`).join("")}</div>${V.parte === "cronograma" ? cronograma() : lugar() + (!S.D.temEd && eds().length ? `<p class="bloco edt-av">Por enquanto estes editais estão guardados só neste aparelho. Quando a planilha for atualizada, eles vão para lá sozinhos.</p>` : "") + cartoes() + comparar()}`;
+  const tela = () => lugar() + (!S.D.temEd && eds().length ? `<p class="bloco edt-av">Por enquanto estes editais estão guardados só neste aparelho. Quando a planilha for atualizada, eles vão para lá sozinhos.</p>` : "") + cartoes() + comparar();
   const repinta = () => { if (S.aba === "editais") pintar(); };
 
   // ------------------------------------------------------------------ receber os arquivos
@@ -86,19 +78,19 @@ window.EDITAIS = P => {
         for (const x of R) { const m = M[x.i], t = JSON.stringify(m.topicos); if (t.length > 44000) return er(`${x.nome}: tem texto demais para uma matéria só. Desmarque e cole essa parte separada.`); Ms.push({ id: uuid(), id_edital: ed.id, ordem: x.i + 1, grupo: m.grupo, nome: x.nome, questoes: x.questoes, peso: x.peso, topicos: t, junto: x.junto }); }
         S.D.editais.push(ed); S.D.edmats.push(...Ms); gravar("est_importar", { dados: { est_editais: [ed], est_edital_materias: Ms } });
       }
-      fechar(); S.aba = "editais"; V.parte = "editais"; pintar(); toast(e ? "Salvo." : `${nome} salvo com ${pl(R.length, "matéria", "matérias")}.`);
+      fechar(); S.aba = "editais"; pintar(); toast(e ? "Salvo." : `${nome} salvo com ${pl(R.length, "matéria", "matérias")}.`);
     };
   }
 
   // ------------------------------------------------------------------ toques e arrastar arquivos
   document.addEventListener("click", ev => {
     const b = ev.target.closest("[data-edt]"); if (!b || !S.D) return; const id = b.dataset.id;
-    ({ parte: () => { V.parte = id; guardar("estudos_ed_parte", id); pintar(); }, outro: () => { V.fixo = ""; pintar(); }, escolher: () => $("#edtArq").click(), colar, segue: () => { fechar(); }, cancela: () => fechar(), editar: () => conferir(null, S.D.editais.find(e => e.id === id)), filtro: () => { V.filtro = id; pintar(); }, abre: () => { V.abertos.has(id) ? V.abertos.delete(id) : V.abertos.add(id); pintar(); $$('[data-edt="abre"]').find(x => x.dataset.id === id)?.focus({ preventScroll: true }); } })[b.dataset.edt]?.();
+    ({ escolher: () => $("#edtArq").click(), colar, segue: () => { fechar(); }, cancela: () => fechar(), editar: () => conferir(null, S.D.editais.find(e => e.id === id)), filtro: () => { V.filtro = id; pintar(); }, abre: () => { V.abertos.has(id) ? V.abertos.delete(id) : V.abertos.add(id); pintar(); $$('[data-edt="abre"]').find(x => x.dataset.id === id)?.focus({ preventScroll: true }); } })[b.dataset.edt]?.();
   });
   new MutationObserver(() => { if ($("#modal").hidden && V.espera.length) proximo(); }).observe($("#modal"), { attributes: true, attributeFilter: ["hidden"] });   // vários arquivos: fechou um, abre o próximo
   document.addEventListener("change", ev => { if (ev.target.id === "edtArq") { const F = [...ev.target.files]; ev.target.value = ""; receber(F); } });
   const arq = e => S.aba === "editais" && S.D && [...(e.dataTransfer?.types || [])].includes("Files");
   document.addEventListener("dragover", e => { if (!arq(e)) return; e.preventDefault(); $("#edtSolta")?.classList.add("em"); }); document.addEventListener("dragleave", e => { if (!e.relatedTarget) $("#edtSolta")?.classList.remove("em"); });
-  document.addEventListener("drop", e => { if (!arq(e)) return; e.preventDefault(); $("#edtSolta")?.classList.remove("em"); if (!$("#modal").hidden || document.documentElement.classList.contains("travada")) return; if (V.parte !== "editais") { V.parte = "editais"; pintar(); } receber(e.dataTransfer.files); });
-  return { tela, marcou: id => { V.fixo = id; }, passos: () => S.aba === "editais" && V.parte === "cronograma" };
+  document.addEventListener("drop", e => { if (!arq(e)) return; e.preventDefault(); $("#edtSolta")?.classList.remove("em"); if (!$("#modal").hidden || document.documentElement.classList.contains("travada")) return; receber(e.dataTransfer.files); });
+  return { tela };
 };
