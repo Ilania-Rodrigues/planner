@@ -21,7 +21,10 @@ const ABAS_ESTUDOS = {
   est_materias: "id:t nome:t ordem:n ciclo:b nota:t criado_em:t atualizado_em:t",
   est_assuntos: "id:t id_materia:t ordem:n grupo:t titulo:t revisao:b material:t semana:t nota:t link:t d1:t teo1:t fla1:t rev1:t que1:t t1:n a1:n rt1:n ra1:n d2:t fla2:t que2:t t2:n a2:n rt2:n ra2:n d3:t fla3:t que3:t t3:n a3:n rt3:n ra3:n criado_em:t atualizado_em:t",
   est_simulados: "id:t nome:t data:t itens:t redacao:n criado_em:t atualizado_em:t",
-  est_semanas: "id:t inicio:t marcas:t criado_em:t atualizado_em:t"
+  est_semanas: "id:t inicio:t marcas:t criado_em:t atualizado_em:t",
+  // Editais: um registro por edital e um por matéria dele. topicos: lista em JSON. junto: chave escolhida à mão para dizer "é a mesma matéria que"
+  est_editais: "id:t nome:t arquivo:t prova:t ordem:n criado_em:t atualizado_em:t",
+  est_edital_materias: "id:t id_edital:t ordem:n grupo:t nome:t questoes:n peso:n topicos:t junto:t criado_em:t atualizado_em:t"
 };
 // Site de Flashcards (pasta flashcards/): também tem banco PRÓPRIO, a planilha DB_FLASHCARDS.
 const DB_FLASHCARDS = "1qgV7oJGzP0kIpMwrKleYs7MkIPF2nEiCOLkgGmeTEMM";
@@ -37,7 +40,7 @@ const ABAS_FLASHCARDS = {
   fla_imagens: "id:t nome:t dados:t criado_em:t atualizado_em:t",
   fla_ajustes: "id:t dados:t criado_em:t atualizado_em:t"
 };
-const VERSAO_ABAS = "5";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
+const VERSAO_ABAS = "6";   // aumente ao acrescentar aba ou coluna em ABAS, ABAS_ESTUDOS ou ABAS_FLASHCARDS
 const TODAS = Object.assign({}, ABAS, ABAS_ESTUDOS, ABAS_FLASHCARDS), COLUNAS = Object.keys(TODAS).reduce((o, k) => { o[k] = TODAS[k].split(" ").map(c => { const p = c.split(":"); return { nome: p[0], tipo: p[1] }; }); return o; }, {});
 
 // ------------------------------------------------------------------ instalação e menu da planilha
@@ -153,9 +156,9 @@ const ACOES = {
   },
   prod_dia: req => { if (!ehData_(req.dia)) throw erro_("validacao", "Dia inválido."); PropertiesService.getScriptProperties().setProperty(req.espaco === "trabalho" ? "ULTIMO_DIA_TRABALHO" : "ULTIMO_DIA", req.dia); return { dia: req.dia }; },
   /** Estudos: tudo de uma vez, mais o ciclo (que mora no Planner, lado pessoal). */
-  est_carregar: () => { const s = nome => ler_(nome).map(x => x.r); return { hoje: hoje_(), materias: s("est_materias"), assuntos: s("est_assuntos"), simulados: s("est_simulados"), semanas: s("est_semanas"), ciclo: cicloEstudos_() }; },
+  est_carregar: () => { const s = nome => ler_(nome).map(x => x.r); return { hoje: hoje_(), materias: s("est_materias"), assuntos: s("est_assuntos"), simulados: s("est_simulados"), semanas: s("est_semanas"), editais: s("est_editais"), edmats: s("est_edital_materias"), ciclo: cicloEstudos_() }; },
   /** Traz muitos registros de uma vez. O que já existe (mesmo id) não é tocado. */
-  est_importar: req => importar_(["est_materias", "est_assuntos", "est_simulados", "est_semanas"], req.dados),
+  est_importar: req => importar_(["est_materias", "est_assuntos", "est_simulados", "est_semanas", "est_editais", "est_edital_materias"], req.dados),
   /** Flashcards: tudo de uma vez. Das respostas, só as dos últimos dias (limites do dia). O histórico inteiro vem somado em fla_analise. */
   fla_carregar: req => {
     // "marca" muda a cada gravação: se nada mudou desde a última vez, não manda tudo de novo
@@ -201,7 +204,7 @@ const ACOES = {
       ler_("tarefas").filter(y => String(y.r.etiquetas).split(";").indexOf(req.id) >= 0).forEach(y => { y.r.etiquetas = y.r.etiquetas.split(";").filter(i => i && i !== req.id).join(";"); gravarLinha_("tarefas", y.linha, y.r); });
       ler_("etiquetas").filter(y => y.r.junto === req.id).forEach(y => { y.r.junto = ""; gravarLinha_("etiquetas", y.linha, y.r); });
     }
-    if (tab === "est_materias") apagar_("est_assuntos", y => y.id_materia === req.id); if (tab === "fla_baralhos") { const L = ler_(tab).map(y => y.r), f = [req.id]; for (let i = 0; i < f.length; i++) L.forEach(y => { if (y.id_pai === f[i] && f.indexOf(y.id) < 0) f.push(y.id); }); const C = {}; ler_("fla_cartas").forEach(y => { if (f.indexOf(y.r.id_baralho) >= 0) C[y.r.id] = 1; }); apagar_("fla_riscos", y => C[y.id_carta]); apagar_("fla_cartas", y => f.indexOf(y.id_baralho) >= 0); apagar_(tab, y => f.indexOf(y.id) > 0); }
+    if (tab === "est_editais") apagar_("est_edital_materias", y => y.id_edital === req.id); if (tab === "est_materias") apagar_("est_assuntos", y => y.id_materia === req.id); if (tab === "fla_baralhos") { const L = ler_(tab).map(y => y.r), f = [req.id]; for (let i = 0; i < f.length; i++) L.forEach(y => { if (y.id_pai === f[i] && f.indexOf(y.id) < 0) f.push(y.id); }); const C = {}; ler_("fla_cartas").forEach(y => { if (f.indexOf(y.r.id_baralho) >= 0) C[y.r.id] = 1; }); apagar_("fla_riscos", y => C[y.id_carta]); apagar_("fla_cartas", y => f.indexOf(y.id_baralho) >= 0); apagar_(tab, y => f.indexOf(y.id) > 0); }
     if (tab === "fla_cartas") apagar_("fla_riscos", y => y.id_carta === req.id);
     apagar_(tab, y => y.id === req.id); return {};
   }),
@@ -232,7 +235,7 @@ function semanaDoCiclo_(t, itens, antes, data) {
     });
   } catch (e) { console.warn("semana do ciclo: " + (e && e.message || e)); }
 }
-function tabela_(t) { if (["etiquetas", "tarefas", "est_materias", "est_assuntos", "est_simulados", "est_semanas", "fla_baralhos", "fla_cartas", "fla_riscos", "fla_ajustes"].indexOf(t) < 0) throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
+function tabela_(t) { if (["etiquetas", "tarefas", "est_materias", "est_assuntos", "est_simulados", "est_semanas", "est_editais", "est_edital_materias", "fla_baralhos", "fla_cartas", "fla_riscos", "fla_ajustes"].indexOf(t) < 0) throw erro_("tabela_invalida", "Tabela não permitida."); return t; }
 
 /** Estudos: confere os dados antes de gravar. */
 function regrasEstudos_(tab, r) {
@@ -246,6 +249,9 @@ function regrasEstudos_(tab, r) {
   }
   if (tab === "est_simulados") { if (r.data && !ehData_(r.data)) throw erro_("validacao", "Data inválida."); obj("itens", "[]"); num("redacao", 1000); }
   if (tab === "est_semanas") { if (!ehData_(r.inicio)) throw erro_("validacao", "Data inválida."); obj("marcas", "{}"); }
+  if (/^est_edita/.test(tab)) { r.nome = String(r.nome || "").trim(); if (!r.nome || r.nome.length > 300) throw erro_("validacao", "Dê um nome."); }
+  if (tab === "est_editais" && r.prova && !ehData_(r.prova)) throw erro_("validacao", "Data inválida.");
+  if (tab === "est_edital_materias") { if (!r.id_edital) throw erro_("validacao", "Matéria sem edital."); if (!lista_(r.topicos)) throw erro_("validacao", "Tópicos inválidos."); num("questoes", 999); const p = r.peso == null || r.peso === "" ? 1 : Number(r.peso); if (isNaN(p) || p <= 0 || p > 99) throw erro_("validacao", "Peso inválido."); r.peso = p; }
 }
 /** Flashcards: a conta de quando a carta volta é feita no site (flashcards/regras.js); aqui só se confere se o resultado faz sentido. */
 const ESTADO_CARTA = ["fase", "passos", "vence", "dias", "facil", "lapsos", "vistas", "teimosa", "ultima"];
@@ -264,7 +270,7 @@ function importar_(tabs, dados) {
   return trava_(() => {
     const feito = {}; tabs.forEach(tab => {
       const L = dados && dados[tab]; if (!Array.isArray(L) || !L.length) return; const tem = {}; ler_(tab).forEach(x => { tem[x.r.id] = 1; });
-      const novos = L.filter(r => /^[\w-]{8,64}$/.test(String(r.id || "")) && !tem[r.id] && (tem[r.id] = 1)).map(r => { const o = {}; COLUNAS[tab].forEach(c => { o[c.nome] = r[c.nome] === undefined ? null : r[c.nome]; }); if (tab === "fla_cartas" || tab === "fla_imagens") regras_(tab, o); if (tab === "fla_baralhos" && !o.id_pai) o.id_pai = ""; o.criado_em = o.atualizado_em = agora_(); return o; }); if (!novos.length) { feito[tab] = 0; return; }
+      const novos = L.filter(r => /^[\w-]{8,64}$/.test(String(r.id || "")) && !tem[r.id] && (tem[r.id] = 1)).map(r => { const o = {}; COLUNAS[tab].forEach(c => { o[c.nome] = r[c.nome] === undefined ? null : r[c.nome]; }); if (tab === "fla_cartas" || tab === "fla_imagens" || /^est_edita/.test(tab)) regras_(tab, o); if (tab === "fla_baralhos" && !o.id_pai) o.id_pai = ""; o.criado_em = o.atualizado_em = agora_(); return o; }); if (!novos.length) { feito[tab] = 0; return; }
       const sh = aba_(tab), n = sh.getLastRow() + 1; if (n + novos.length - 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), novos.length + 200);
       const cab = cab_(sh), v = novos.map(r => cab.map(c => paraCelula_(r[c]))); sh.getRange(n, 1, v.length, v[0].length).setNumberFormat("@").setValues(v); feito[tab] = v.length;
     }); return { feito: feito };
