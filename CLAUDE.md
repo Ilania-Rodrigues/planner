@@ -47,6 +47,13 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
 - **O ciclo existe uma vez só**: é o afazer do Planner (lado Pessoal) com `repete = "ciclo"` e "estudos" no título. O site de Estudos lê e anda essa mesma fila; ao concluir, marca a semana em `est_semanas`. Os nomes das matérias precisam ser iguais nos dois.
   - **Os dois sites conversam sempre** (pedido da dona: a vez no card tem que ser a vez nos Estudos, e vice-versa). Cada gravação também atualiza a cópia do outro site no aparelho (`espelharCiclo` em `app.js`, `espelhar` em `estudos.js`), então a troca aparece na hora, até sem internet. Concluir pelo Planner marca a semana dos Estudos no servidor (`semanaDoCiclo_`, com erro sempre engolido).
   - Matéria nova nos Estudos pode entrar no fim da fila (caixinha marcada); renomear lá muda também no card. Etapa criada no card sem matéria igual ganha o botão "Criar matéria". Renomear no card não muda a matéria.
+- **Editais e cronograma** (pedido da dona, 31/12/2026; primeira estrutura, os conteúdos vêm depois). Aba única com duas partes, em `estudos/editais.js` (tela) e `estudos/leitor.js` (funções puras: abre o PDF, separa, compara).
+  - Ela solta os PDFs; a leitura é no aparelho (pdf.js em `estudos/pdf/`, licença Apache, carregada só na hora e fora da lista do `sw.js`). O arquivo não é guardado nem enviado: só matérias e tópicos, em `est_editais` e `est_edital_materias` (`DB_ESTUDOS`). Ela sempre confere antes de salvar. PDF de fotos não tem texto: o site avisa.
+  - Matéria igual: `LEITOR.chave` (nomes diferentes, mesma chave); o que ela escolhe em "Igual a" fica em `junto` e vale mais. Tópico igual é por palavras parecidas, e a tela diz isso.
+  - Ordem: soma da parte dos pontos (questões x peso) em cada edital, da mais pesada para a mais leve.
+  - Cronograma **sem data e sem atraso** (decisão dela): a vez vem do ciclo, o assunto é o primeiro com passo aberto, na sequência Teoria, Flashcards, Revisão, Questões. Marca as mesmas colunas de Matérias, não existe segunda marcação.
+  - Planilha com `Codigo.gs` antigo (sem as abas novas): os editais esperam no aparelho (`estudos_editais_espera`, `comEditais` em `estudos.js`) e são enviados sozinhos depois.
+  - O site não muda o ciclo nem cria matéria sozinho a partir do edital.
 - Marcas são `ok`, `na` (não precisa) ou vazio. `t`/`a` = total e acertos, `rt`/`ra` = reforço, número = fase. O 15 (30 e 40 nas outras fases) é só meta: se ela escreve os acertos sem o total, entra a meta, e ela pode trocar. Revisão cumulativa não conta no edital. Redação: mínimo 70, nota de 0 a 100.
 - **Os dados de estudo dela nunca entram neste repositório** (é público). `teste/estudos.py` usa dados inventados.
 
@@ -92,7 +99,7 @@ Cadeado (`travar`): classe `travada` no `<html>`, aplicada em `tema.js` antes de
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/agenda.py`, `python3 teste/estudos.py` e `python3 teste/flashcards.py`, e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/agenda.py`, `python3 teste/estudos.py`, `python3 teste/editais.py` (precisa de `pip install reportlab`) e `python3 teste/flashcards.py`, e enviar para a `main`.
 - **Codigo.gs**: editar aqui, testar e enviar para a `main`; o Actions publica na mesma implantação. **Não editar no editor do Apps Script.**
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
 

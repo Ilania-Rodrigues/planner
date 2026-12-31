@@ -9,6 +9,10 @@ Pedido em 27/12/2026. A matéria Inglês existe no site de Estudos com um assunt
 - **Perguntar antes:** de onde vem a lista (link, foto ou print das aulas), se separa por módulo e se cada aula conta como assunto do edital.
 - Mostrar a lista para ela antes de gravar. Os dados vão para a `DB_ESTUDOS`, nunca para cá.
 
+### 5. Editais e cronograma: conteúdos
+Pedido em 31/12/2026. A estrutura está pronta (aba Editais e cronograma). Falta ver com ela:
+- colocar os editais dela, cadastrar nas Matérias o que falta e trocar a ordem do ciclo pelo peso das matérias (mostrar antes de gravar).
+
 ### 4. Flashcards: botão "Levar para o Anki"
 Ideia de 27/12/2026. Gerar um arquivo que ela abre no Anki, com cartas e andamento. Sincronizar ao vivo não: o Anki não tem porta oficial para isso.
 
