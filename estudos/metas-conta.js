@@ -1,0 +1,64 @@
+/* A conta da aba Meta: distribui os assuntos pelos dias até a prova. Funções puras: não grava, não lê a tela.
+   Regra combinada com a dona (31/12/2026): segue a fila do ciclo; questões no próximo dia de estudo e revisão 7 dias depois; 15 dias antes da prova só revisão e questões;
+   meta não cumprida passa para o próximo dia. Nada precisa ser "empurrado" à mão: a agenda é refeita todo dia com o que ainda falta. */
+"use strict";
+(() => {
+  const RETA = 15, TEORIA = 45, FLASH = 10, QUESTOES = 20, REVISAO = 10, sem = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const mais = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }, dow = d => new Date(d + "T12:00:00Z").getUTCDay(), entre = (a, b) => Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 864e5), seg = d => mais(d, -((dow(d) + 6) % 7));
+  // Orçamento público costuma vir com dezenas de assuntos para poucos pontos: estes são a base e entram antes dos outros
+  const NUCLEO = /^(plano plurianual|principios e ciclo orcament|classificacao e estrutura da despesa|creditos orcamentarios|estagios da despesa|modalidades de empenho|restos a pagar|despesas de exercicios|suprimento de fundos|programacao financeira$|lei complementar n. 101|fundamentos de contabilidade)/;
+  /** o: { hoje, ini, dias: [0-6], min, E: [{ id, nome, prova, partes: { idMateria: pontos } }], A: [{ id, m, titulo, grupo, ordem, cai: [ids] ou null, t, f, q, r, p }], fila: [idMateria], pos, hist: [{ d, I }], feitoS: dia => bool, Z: idEdital => Set, visto: { id: dia } }
+      Devolve { D: [{ d, tipo, I }], cobre: { idEdital: { n, v, p } }, fora: [ids] }. Itens: t teoria e flashcards, q questões, r revisão, s simulado, z revisão da reta final, l revisão leve, p prova. */
+  function plano(o) {
+    const E = o.E.filter(e => !e.prova || e.prova >= o.hoje).sort((a, b) => (a.prova || "9").localeCompare(b.prova || "9")), com = E.filter(e => e.prova), X = new Map(o.A.map(a => [a.id, { ...a }])), cai = (a, e) => !a.cai || a.cai.includes(e.id), tem = o.E.length > 0;
+    const V = [...X.values()].filter(a => (!tem || E.some(e => cai(a, e))) && !E.every(e => e.partes[a.m] === 0 && E.length)), por = {}, ePts = {}; E.forEach(e => { const n = {}; V.forEach(a => { if (cai(a, e)) n[a.m] = (n[a.m] || 0) + 1; }); const t = Object.values(e.partes).reduce((x, y) => x + y, 0) || 1; por[e.id] = n; ePts[e.id] = t; });
+    const parte = (m, e) => e.partes[m] == null ? null : e.partes[m] / ePts[e.id], vale = (a, L) => L.reduce((s, e) => { if (!cai(a, e)) return s; const p = parte(a.m, e); return s + (p == null ? .5 / Math.max(1, V.length) : p / por[e.id][a.m]); }, 0), md = V.reduce((s, a) => s + vale(a, E), 0) / Math.max(1, V.length) || 1;
+    const peso = a => { const r = vale(a, E) / md, l = a.titulo.length; return l > 115 || r >= 1.6 && l > 60 ? 1 : r >= .3 ? .5 : .34; }, falta = a => !a.t || !a.f, nuc = a => NUCLEO.test(sem(a.titulo)), estuda = d => o.dias.includes(dow(d)), ultSem = Math.max(...o.dias.map(x => (x + 6) % 7)), ehUlt = d => (dow(d) + 6) % 7 === ultSem;
+    const custoT = A => A.some(a => !a.t) ? TEORIA * Math.max(.6, Math.min(1, A.filter(a => !a.t).reduce((n, a) => n + peso(a), 0))) : FLASH, rege = d => com.find(e => e.prova > d) || null, naReta = d => { const e = rege(d); return !!e && d >= mais(e.prova, -RETA); }, ini = o.ini > o.hoje ? o.ini : o.hoje, fim = com.length === E.length && com.length ? com.at(-1).prova : mais(ini, 60) > (com.at(-1)?.prova || "") ? mais(ini, 60) : com.at(-1).prova;
+    const sim = d => estuda(d) && ehUlt(d) && !naReta(d) && Math.floor(entre(seg(o.ini), seg(d)) / 7) % 2 === 1;
+    // ------------------------------------------------ blocos de conteúdo novo, por matéria, o que cai na primeira prova na frente
+    const p1 = com[0], B = {}, usado = new Set(), frente = [], pend = [], hAnt = o.hist.filter(h => h.d < o.hoje).sort((a, b) => a.d.localeCompare(b.d)), hHoje = o.hist.find(h => h.d === o.hoje);
+    [...hAnt].reverse().forEach(h => h.I.forEach(i => { if (i.k !== "t") return; const L = i.a.map(x => X.get(x)).filter(a => a && V.includes(a) && falta(a) && !usado.has(a.id)); if (L.length) { L.forEach(a => usado.add(a.id)); frente.push({ m: L[0].m, A: L, d: h.d, v: 1 }); } })); frente.sort((a, b) => a.d.localeCompare(b.d));
+    const porMat = {}; V.filter(a => falta(a) && !usado.has(a.id)).forEach(a => (porMat[a.m] ||= []).push(a));
+    Object.entries(porMat).forEach(([m, L]) => { const um = a => !!p1 && cai(a, p1); L.sort((a, b) => um(b) - um(a) || nuc(b) - nuc(a) || a.ordem - b.ordem); const R = B[m] = []; L.forEach(a => { const u = R.at(-1), w = a.t ? .1 : peso(a), n = nuc(a); if (u && u.w + w <= 1.03 && u.um === um(a) && u.n === n && (u.g === a.grupo || w < .4)) { u.A.push(a); u.w += w; } else R.push({ m, A: [a], w, g: a.grupo, um: um(a), n }); }); });
+    // ------------------------------------------------ não cabe tudo: o que vale menos pontos pelo tempo que pede fica para o fim
+    const dN = []; for (let d = ini; d <= fim; d = mais(d, 1)) if (estuda(d) && !naReta(d) && !sim(d) && !com.some(e => e.prova === d)) dN.push(d);
+    const custo = b => custoT(b.A) + QUESTOES + REVISAO, todos = Object.values(B).flat(), aperta = (L, cab) => { let n = L.reduce((s, b) => s + custo(b), 0); [...L].sort((a, b) => a.v0 - b.v0).forEach(b => { if (n > cab) { b.tarde = true; n -= custo(b); } }); };
+    todos.forEach(b => { b.v0 = b.A.reduce((s, a) => s + vale(a, E), 0) / custo(b) * (b.n ? 6 : 1); }); const cab = dN.length * o.min * .97 - frente.reduce((s, b) => s + custo(b), 0);
+    if (p1) aperta(todos.filter(b => b.um), dN.filter(d => d < p1.prova).length * o.min); aperta(todos.filter(b => !b.tarde && !b.um), cab - todos.filter(b => b.um && !b.tarde).reduce((s, b) => s + custo(b), 0));
+    // ------------------------------------------------ questões e revisões que já podem ser feitas
+    const junta = {}; hAnt.concat(hHoje ? [hHoje] : []).forEach((h, x) => h.I.forEach((i, y) => { if (i.k === "t") i.a.forEach(a => { junta[a] = x + "." + y; }); })); const G = {}; V.filter(a => !falta(a) && (!a.q || !a.r)).forEach(a => { [["q", QUESTOES, 1], ["r", REVISAO, 7]].forEach(([k, c, n]) => { if (a[k]) return; const j = junta[a.id]; let g = G[k + (j || a.m)] ||= []; let u = g.at(-1); if (!u || !j && u.A.length > 1) g.push(u = { k, c, m: a.m, A: [], due: o.visto[a.id] ? mais(o.visto[a.id], n) : k === "r" && !a.q ? mais(o.hoje, 7) : o.hoje }); u.A.push(a); }); });
+    Object.values(G).flat().forEach(g => pend.push(g)); const ve = new Set(hAnt.flatMap(h => h.I.filter(i => i.k === "q" || i.k === "r").flatMap(i => i.a.map(a => i.k + a))));
+    // ------------------------------------------------ dia a dia
+    const F = [...o.fila]; Object.keys(B).forEach(m => { if (!F.includes(m)) F.push(m); }); let k = F.length ? ((o.pos % F.length) + F.length) % F.length : 0; const D = [], cobre = {}, Zs = {}, z = e => Zs[e.id] ||= new Set(o.Z(e.id)); let nSim = 0;
+    const cumpre = (I, d) => I.forEach(i => { const L = (i.a || []).map(x => X.get(x)).filter(Boolean); if (i.k === "t") { const N = L.filter(falta); L.forEach(a => { a.t = a.f = true; }); if (N.length) { const q = N.filter(a => !a.q), r = N.filter(a => !a.r); if (q.length) pend.push({ k: "q", c: QUESTOES, m: i.m, A: q, due: mais(d, 1) }); if (r.length) pend.push({ k: "r", c: REVISAO, m: i.m, A: r, due: mais(d, 7) }); } } if (i.k === "q" || i.k === "r") { L.forEach(a => { a[i.k] = true; }); for (let j = pend.length - 1; j >= 0; j--) if (pend[j].k === i.k && pend[j].A.every(a => a[i.k])) pend.splice(j, 1); } if (i.k === "z") L.forEach(a => z({ id: i.e }).add(a.id)); });
+    const limpa = () => { Object.values(B).forEach(R => { for (let j = R.length - 1; j >= 0; j--) if (!R[j].A.some(falta)) R.splice(j, 1); }); for (let j = frente.length - 1; j >= 0; j--) if (!frente[j].A.some(falta)) frente.splice(j, 1); };
+    let velhoS = null; for (const h of hAnt) h.I.forEach(i => { if (i.k === "s") velhoS = o.feitoS(i.o || h.d) || entre(h.d, o.hoje) > 14 || i.e && !com.some(e => e.id === i.e) ? null : { ...i, o: i.o || h.d, v: 1 }; });
+    function novoDia(d) {
+      const I = []; let m = o.min; if (velhoS) { const s = velhoS; velhoS = null; return [s]; } if (sim(d)) { const P = com.filter(e => e.prova > d), e = P.length ? P[Math.floor(entre(seg(o.ini), seg(d)) / 14) % P.length] : null; return [{ k: "s", e: e?.id || "" }]; }
+      const e = rege(d); pend.sort((a, b) => a.due.localeCompare(b.due)); const temT = () => frente.length || Object.values(B).some(R => R.length);
+      for (const p of [...pend]) { if (p.due > d) continue; const u = I.length && p.c > m; if (u || temT() && m - p.c < 40 && !(o.min < 80 && !I.length)) continue; if (p.c > m && I.length) continue; I.push({ k: p.k, m: p.m, a: p.A.map(a => a.id), ...(p.A.some(a => ve.has(p.k + a.id)) ? { v: 1 } : {}) }); m -= p.c; pend.splice(pend.indexOf(p), 1); }
+      const T0 = [], usou = new Set(), poe = (b, n) => { T0.push({ k: "t", m: b.m, a: b.A.map(a => a.id), ...(b.v ? { v: 1 } : {}), ...(n != null ? { n } : {}) }); m -= custoT(b.A); usou.add(b.m); }, cabe = b => custoT(b.A) <= m + 5 || !T0.length && !I.length;
+      while (frente.length && cabe(frente[0])) poe(frente.shift());
+      const r1 = e ? todosDe(b => b.A.some(a => cai(a, e))) : [], folga = e ? dN.filter(x => x >= d && x < e.prova).length * o.min - r1.reduce((s, b) => s + custo(b), 0) : 1e9, urge = e && com.length > 1 && r1.length && folga < 10 * o.min, eDele = b => b.A.some(a => cai(a, e));
+      const fases = [...(urge ? [b => eDele(b) && !b.tarde, eDele] : []), b => !b.tarde, () => true];
+      for (let volta = 0; volta < 2; volta++) for (let achou = true; achou && F.length;) { achou = false; for (const f of fases) { for (let i = 0; i < F.length && !achou; i++) { const x = (k + i) % F.length, R = B[F[x]]; if (!R?.length || !volta && usou.has(F[x])) continue; const j = R.findIndex(f); if (j < 0 || !cabe(R[j])) continue; poe(R.splice(j, 1)[0], x); k = (x + 1) % F.length; achou = true; } if (achou) break; } }
+      return [...T0, ...I];
+    }
+    function todosDe(f) { return Object.values(B).flat().filter(f); }
+    function daReta(d, e) {
+      const Q = []; for (let x = d; x < e.prova; x = mais(x, 1)) if (estuda(x)) Q.push(x); if (Q.length === 1 && Q[0] === d) return [{ k: "l", e: e.id }]; if (ehUlt(d) && entre(d, e.prova) > 2) return [{ k: "s", e: e.id }]; const N = Q.filter((x, i) => i < Q.length - 1 && !(ehUlt(x) && entre(x, e.prova) > 2)), vagas = N.length * Math.max(1, Math.round(o.min / 60)), M = {};
+      V.filter(a => cai(a, e) && a.t && !z(e).has(a.id)).forEach(a => (M[a.m] ||= []).push(a)); const Ks = Object.keys(M); if (!Ks.length) return [{ k: "l", e: e.id }]; const w = m => parte(m, e) || .02, tw = Ks.reduce((s, m) => s + w(m), 0), S = [];
+      Ks.sort((a, b) => w(b) - w(a)).forEach(m => { const L = M[m].sort((a, b) => (a.p != null && a.p < 70 ? 0 : 1) - (b.p != null && b.p < 70 ? 0 : 1) || a.ordem - b.ordem), n = Math.max(Math.ceil(L.length / 6), Math.min(L.length, Math.round(w(m) / tw * vagas))); for (let i = 0; i < n; i++) S.push({ m, i: (i + .5) / n, A: L.slice(Math.floor(i * L.length / n), Math.floor((i + 1) * L.length / n)) }); }); S.sort((a, b) => a.i - b.i);
+      const q = Math.max(1, Math.ceil(S.length / Math.max(1, N.length))), I = [], R = []; for (const s of S) if (R.length < q && !R.some(i => i.m === s.m)) R.push(s); for (const s of S) if (R.length < q && !R.includes(s)) R.push(s); R.forEach(s => { const u = I.find(i => i.m === s.m); if (u) u.a.push(...s.A.map(a => a.id)); else I.push({ k: "z", m: s.m, e: e.id, a: s.A.map(a => a.id) }); }); return I;
+    }
+    for (let d = o.hoje; d <= fim; d = mais(d, 1)) {
+      const pv = com.filter(e => e.prova === d); if (pv.length) { pv.forEach(e => { const L = V.filter(a => cai(a, e)); let s = 0, t = 0; L.forEach(a => { const p = parte(a.m, e); if (p) { t += p / por[e.id][a.m]; if (a.t) s += p / por[e.id][a.m]; } }); cobre[e.id] = { n: L.length, v: L.filter(a => a.t).length, p: t ? Math.round(s / t * 100) : null }; }); D.push({ d, tipo: "prova", I: pv.map(e => ({ k: "p", e: e.id })) }); continue; }
+      if (d === o.hoje && hHoje) { D.push({ d, tipo: naReta(d) ? "reta" : "novo", I: hHoje.I }); cumpre(hHoje.I, d); limpa(); continue; }
+      if (d < o.ini || !estuda(d)) { D.push({ d, tipo: "livre", I: [] }); continue; } const e = rege(d), I = naReta(d) ? daReta(d, e) : novoDia(d); D.push({ d, tipo: naReta(d) ? "reta" : "novo", I }); cumpre(I, d); limpa();
+    }
+    return { D, cobre, fora: V.filter(a => !a.t).map(a => a.id), total: V.length };
+  }
+  const minutos = (i, A) => i.k === "t" ? A.length ? Math.round(TEORIA * Math.max(.6, Math.min(1, A.length * .5))) : 0 : i.k === "q" ? QUESTOES : i.k === "r" ? REVISAO : i.k === "z" ? 60 : 0;
+  window.METAS = { plano, mais, dow, entre, seg, minutos, RETA };
+})();

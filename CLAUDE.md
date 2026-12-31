@@ -71,6 +71,13 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
   - Edital novo compara com tudo isso, inclusive o que foi apagado, e ela escolhe se vem tudo ou do zero. `elo` novo é um por cronograma, nunca um para todos.
   - Apagar matéria ou assunto com progresso só tira do cronograma: `id_plano = "arquivo"`. Apagar de vez, só pelo lápis em Todas as matérias.
   - Simulados (`historico` em `prova.js`): todos juntos, filtro por cronograma e matéria, só leitura.
+- **Aba Meta** (pedido da dona, 31/12/2026; o nome foi ela que escolheu): o que estudar hoje e até a prova, em **todo cronograma**, os que existem e os novos. `estudos/metas-conta.js` (conta, funções puras) e `estudos/metas.js` (tela). Não aparece em Todas as matérias.
+  - Regras dela: seguir a fila do ciclo; ver o máximo antes da prova; **15 dias antes, só revisão e questões**; 2h por dia, de segunda a sábado (padrão; muda em "Mudar o ritmo", por cronograma); meta não cumprida passa para o próximo dia.
+  - Nossas: questões no próximo dia de estudo, revisão 7 dias depois, simulado no último dia da semana, semana sim, semana não. Tempo estimado: 45 min teoria e flashcards, 20 questões, 10 revisão.
+  - **Nada é empurrado à mão**: a agenda é refeita todo dia com o que falta. Só a lista de hoje fica guardada, para não mudar enquanto ela marca. Cumprir é a própria marca do assunto (`teo1`, `fla1`, `que1`, `rev1`); não criar outra.
+  - Com duas provas, o conteúdo da primeira tem que caber antes dela. Não cabe tudo: o que vale menos pontos pelo tempo que pede fica para o fim (`tarde`), menos o básico de orçamento (`NUCLEO`). A tela diz o que ficou de fora e que a % é de conteúdo visto, não de nota.
+  - Sem data da prova: segue o ciclo e pede a data.
+  - Gravado em `est_semanas`, com `id_plano = "meta:<cronograma>"` (não precisou de aba nova): `D|dia`, `S|dia`, `Z|edital|assunto` e a linha `meta-cfg-`. Quem lê `S.D.semanas` precisa passar por `daqui()`.
 - **Agenda, pontos e simulados pela prova** (pedido da dona, 31/12/2026), em `estudos/prova.js`. No Resumo do cronograma aparecem a agenda e o mesmo quadro "Questões e pontos" da aba Editais (`ED.pontuacao`).
   - Agenda: `est_editais.datas` (JSON, `{ t, d, ate, h, hf }`). O leitor pega do quadro "Cronograma" do edital ou das frases (`datas` em `leitor.js`); ela pode editar ou ler o arquivo de novo. A data com "prova" também atualiza `prova`.
   - Nota mínima: `est_editais.regras` em % (`t` total, `m` cada matéria, `g` cada parte: gerais e específicos). Edital que fala em número de acertos vira %.
@@ -122,7 +129,7 @@ Cadeado (`travar`): classe `travada` no `<html>`, aplicada em `tema.js` antes de
 Cor `bebe` (azul bebê, abre sempre claro) com gatinhos originais em SVG: `gatos.svg` (fundo), `espia.svg`, `vazio.svg`, `logo.svg`, `logo-escuro.svg`, `icone.svg`. Fonte Fredoka (licença em `fredoka-LICENCA.txt`).
 
 ## Para mudar algo
-- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/agenda.py`, `python3 teste/estudos.py`, `python3 teste/editais.py` (precisa de `pip install reportlab`), `python3 teste/planos.py` e `python3 teste/flashcards.py`, e enviar para a `main`.
+- **Site**: editar, trocar a versão em `sw.js`, rodar `python3 teste/testar.py`, `python3 teste/agenda.py`, `python3 teste/estudos.py`, `python3 teste/editais.py` (precisa de `pip install reportlab`), `python3 teste/planos.py`, `python3 teste/metas.py` e `python3 teste/flashcards.py`, e enviar para a `main`.
 - **Codigo.gs**: editar aqui, testar e enviar para a `main`; o Actions publica na mesma implantação. **Não editar no editor do Apps Script.**
 - Títulos de diárias e afazeres seguem `ÁREA | TIPO | DETALHE`; se a primeira parte é o nome de um tema, ele é marcado sozinho.
 

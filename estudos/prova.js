@@ -44,6 +44,8 @@ window.PROVA = P => {
   const minhas = m => { if (P.PL.ehProprio(m.id_edital)) return suas().filter(x => "em-" + x.id === m.id); const k = m.junto || L.chave(window.MONTAR.nomeLimpo(m.nome)); return suas().filter(x => L.mesma(k, L.chave(x.nome))); };
   /** O edital que serve de modelo: o da prova mais próxima. */
   const modelo = () => { const h = P.hoje(), E = editais().filter(e => completo(e.id)); return E.filter(e => e.prova && e.prova >= h).sort((a, b) => a.prova.localeCompare(b.prova))[0] || E[0]; };
+  /** Pontos de cada matéria do cronograma nesta prova (para a aba Meta). Sem o edital todo preenchido, todas valem igual. 0 = não cai. */
+  function partes(id) { const R = {}, ok = completo(id); doEd(id).forEach(m => { const X = minhas(m), v = m.questoes === 0 ? 0 : ok ? pts(m) : 1; X.forEach(x => { R[x.id] = (R[x.id] || 0) + v / X.length; }); }); return R; }
   function avaliar(s) { dono = { p: P.PL.pid(s), I: json(s.itens, []).map(i => i.m) }; try { return conta(s); } finally { dono = null; } }
   function conta(s) {
     const e = S.D.editais.find(x => x.id === s.id_edital); if (!e || !completo(e.id)) return null; const I = json(s.itens, []), R = json(e.regras, {}), usados = new Set(), G = {}, linhas = doEd(e.id).map(m => { const X = minhas(m).filter(x => !usados.has(x.id)), it = I.filter(i => X.some(x => x.id === i.m) && i.q > 0); it.forEach(i => usados.add(i.m)); const q = it.reduce((n, i) => n + i.q, 0), a = it.reduce((n, i) => n + (i.a || 0), 0); return { m, q, a, caiu: q > 0, vale: pts(m), fez: q ? a / q * pts(m) : 0, p: q ? Math.round(a / q * 100) : null, ids: X.map(x => x.id) }; });
@@ -85,5 +87,5 @@ window.PROVA = P => {
   document.addEventListener("click", e => { const h = e.target.closest("[data-hm]"); if (h && S.D) { F.m = h.dataset.hm; P.pintar(); window.scrollTo(0, 0); } });
 
   document.addEventListener("click", e => { const b = e.target.closest("[data-pv]"); if (!b || !S.D) return; if (b.dataset.pv === "datas") editarDatas(b.dataset.id); if (b.dataset.pv === "tudo") { tudo = !tudo; P.pintar(); } if (b.dataset.pv === "ler") lerArquivo(b.dataset.id); });
-  return { historico, filtroP: () => F.p, agenda, resultado, seletor, ligarForm, avaliar, ehProva };
+  return { partes, historico, filtroP: () => F.p, agenda, resultado, seletor, ligarForm, avaliar, ehProva };
 };
