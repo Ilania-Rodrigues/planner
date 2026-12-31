@@ -63,6 +63,11 @@ Planner pessoal em português: hábitos, diárias e afazeres (organização do H
   - **Assuntos ligados**: chave em comum em `elo` (várias separadas por `;`). Marcar um passo em um marca nos outros cronogramas; um assunto que junta vários só é marcado quando todos estão prontos. Desmarcar nunca apaga o que já estava feito em outro. Acertos de questões não são copiados depois de criado.
   - **Ciclo**: cada cronograma guarda a sua fila (`ciclo`, `volta`). A do "Estudando agora" (`ativo`) é a do card do Planner; trocar guarda a fila anterior e devolve igual (`estudar`). Matéria pesada aparece 2 ou 3 vezes na fila.
   - **Apagar** só marca `apagado`: nada sai da planilha e os outros não mudam. O que está em estudo não pode ser apagado.
+- **Agenda, pontos e simulados pela prova** (pedido da dona, 31/12/2026), em `estudos/prova.js`. No Resumo do cronograma aparecem a agenda e o mesmo quadro "Questões e pontos" da aba Editais (`ED.pontuacao`).
+  - Agenda: `est_editais.datas` (JSON, `{ t, d, ate, h, hf }`). O leitor pega do quadro "Cronograma" do edital ou das frases (`datas` em `leitor.js`); ela pode editar ou ler o arquivo de novo. A data com "prova" também atualiza `prova`.
+  - Nota mínima: `est_editais.regras` em % (`t` total, `m` cada matéria, `g` cada parte: gerais e específicos). Edital que fala em número de acertos vira %.
+  - Simulado: `est_simulados.id_edital` diz com qual prova comparar. A conta usa a % de acerto de cada matéria vezes os pontos dela na prova. Passar do mínimo não é garantia de vaga, e a tela diz isso.
+  - Quais editais valem para um cronograma: `est_planos.editais` (dá para mudar no lápis do cronograma).
 - Marcas são `ok`, `na` (não precisa) ou vazio. `t`/`a` = total e acertos, `rt`/`ra` = reforço, número = fase. O 15 (30 e 40 nas outras fases) é só meta: se ela escreve os acertos sem o total, entra a meta, e ela pode trocar. Revisão cumulativa não conta no edital. Redação: mínimo 70, nota de 0 a 100.
 - **Os dados de estudo dela nunca entram neste repositório** (é público). `teste/estudos.py` usa dados inventados.
 
