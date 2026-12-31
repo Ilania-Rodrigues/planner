@@ -21,3 +21,4 @@ html.nevoa .edt-l:is(.vendo,:focus-within) :is(.seg){filter:none}@media (hover:h
   .edt-m{grid-template-columns:24px minmax(0,1fr) 64px 56px}.edt-m select{grid-column:2/-1}.edt-m>input{font-size:15px}
 }
 .edt-av{padding:12px 22px;background:var(--med);color:var(--med-t)}
+.edt-pt .nc{grid-column:1/-1;text-align:left;color:var(--mut)}
